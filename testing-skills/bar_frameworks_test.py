@@ -13,6 +13,9 @@ table state and logs every call, with Cocktail Codex turned on, then checks:
     form, and is never sent to ✨ Classify (it isn't a drink)
   - Bar & Pantry's rum-style menu shows the catalog's style, takes your own,
     and goes back to the catalog's
+  - a rum recipe shows each rum's style: from a bottle in your bar, from the
+    catalog for a brand, or from the recipe's own words; nothing for non-rum
+  - bottle rows give the style its own column (a plain, readable number)
 NOTE: runs UNSTYLED — no layout assertions (those live in viewport_smoke_test.py).
 Run: python3 testing-skills/bar_frameworks_test.py
 """
@@ -46,15 +49,21 @@ var DB = {
     cocktail("c2", "u1", "Gimlet", null),
     cocktail("c3", "u1", "Rich Simple Syrup", null),
     cocktail("c9", "u2", "Pat's Martini", "martini"),
-    Object.assign(cocktail("c4", "u1", "Orgeat Syrup", null), { tags: ["syrup"] })
+    Object.assign(cocktail("c4", "u1", "Orgeat Syrup", null), { tags: ["syrup"] }),
+    Object.assign(cocktail("c6", "u1", "Rum Test Punch", "highball"), { ingredients: [
+      { amount: 2, unit: "oz", item: "white rum", group: null },
+      { amount: 1, unit: "oz", item: "Smith & Cross", group: null },
+      { amount: 1, unit: "oz", item: "Hampden Estate rum", group: null },
+      { amount: 0.5, unit: "oz", item: "lime juice", group: null } ] })
   ],
   recipe_shares: [{ recipe_id: "c9", shared_with_user_id: "u1", shared_by_user_id: "u2", created_at: "2026-04-01T00:00:00Z" }],
   profiles: [{ id: "u1", display_name: "T", diet_prefs: null, grocery_prefs: null, kroger_prefs: null, bar_prefs: { cocktailCodex: true, smugglersCove: true } }],
   inventory_items: [{ id: "i1", user_id: "u1", section: "bar", category: "rum", name: "Smith & Cross", status: "in", product_id: "p1", rum_sc_category: null }],
-  spirit_products: [{ id: "p1", canonical_name: "Smith & Cross", category: "rum", rum_sc_category: "1" }],
+  spirit_products: [{ id: "p1", canonical_name: "Smith & Cross", category: "rum", rum_sc_category: "1" },
+                    { id: "p7", canonical_name: "Hampden Estate 8 Year Old", category: "rum", rum_sc_category: "pot_aged" }],
   spirit_consensus: [], meal_plan_entries: [], grocery_basket_items: [], grocery_manual_items: [], grocery_checked_items: []
 };
-var MIGRATED = true;           // false: the recipes table has no codex_family column yet
+var MIGRATED = true, CANDIDATE_CALLS = 0;           // false: the recipes table has no codex_family column yet
 var CALLS = [], INVOKES = [], CLIPBOARD = [];
 var CLASSIFY = { c1: "daiquiri", c2: "daiquiri", c3: null };
 var KEYS = { recipe_shares: ["recipe_id", "shared_with_user_id"] };
@@ -108,9 +117,12 @@ function makeBuilder(table) {
 }
 window.supabase = { createClient: function () { return {
   from: function (t) { return makeBuilder(t); },
-  rpc: function (fn) {
+  rpc: function (fn, args) {
     if (fn === "my_people") return Promise.resolve({ data: [{ id: "u1", display_name: "T" }, { id: "u2", display_name: "Pat" }], error: null });
     if (fn === "is_approved_member") return Promise.resolve({ data: true, error: null });
+    if (fn === "spirit_candidates") { CANDIDATE_CALLS++;
+      return Promise.resolve({ data: DB.spirit_products.filter(function (p) { return /hampden/.test(args && args.q || "") && /hampden/i.test(p.canonical_name); }).map(function (p) {
+        return { product_id: p.id, canonical_name: p.canonical_name, category: p.category, score: 0.6 }; }), error: null }); }
     return Promise.resolve({ data: [], error: null });
   },
   auth: {
@@ -219,7 +231,7 @@ async function runTests() {
     click($("#open-inventory"));
     await until(function () { return !!$('[data-inv-sc="i1"]'); });
     var sel = $('[data-inv-sc="i1"]');
-    assert("the menu names the catalog's style", sel && /Catalog: ① Pot Light/.test(sel.options[0].text), sel && sel.options[0].text);
+    assert("the menu names the catalog's style", sel && /Catalog style: 1 · Pot Light/.test(sel.options[0].text), sel && sel.options[0].text);
     assert("…and starts on it (no style of your own)", sel && sel.value === "", sel && sel.value);
     CALLS.length = 0;
     sel.value = "3"; sel.dispatchEvent(new Event("change", { bubbles: true })); await delay(200);
@@ -228,6 +240,23 @@ async function runTests() {
     sel = $('[data-inv-sc="i1"]');
     sel.value = ""; sel.dispatchEvent(new Event("change", { bubbles: true })); await delay(200);
     assert("picking the catalog option goes back to the catalog's", DB.inventory_items[0].rum_sc_category === null && calls("inventory_items", "update").length === 2, JSON.stringify(DB.inventory_items[0]));
+
+    // ---------- rum styles in a recipe ----------
+    click($("#close-inventory")); await delay(100);
+    var head = document.querySelector('.item[data-id="c6"] .item-head');
+    click(head);
+    await until(function () { return document.querySelectorAll('.item[data-id="c6"] .ing-sc').length >= 3; }, 3000);
+    var lis = Array.prototype.slice.call(document.querySelectorAll('.item[data-id="c6"] .ing-list li'));
+    function badgeOf(re) { var li = lis.filter(function (x) { return re.test(txt(x)); })[0]; var b = li && li.querySelector(".ing-sc .sc-badge"); return b ? txt(b) + "|" + txt(li.querySelector(".ing-sc-name")) + "|" + b.getAttribute("title") : ""; }
+    lis = Array.prototype.slice.call(document.querySelectorAll('.item[data-id="c6"] .ing-list li'));
+    assert("“white rum” reads as 2 · Blend Light, from the wording", /^2\|Blend Light\|.*wording/.test(badgeOf(/white rum/)), badgeOf(/white rum/));
+    assert("“Smith & Cross” uses the style of your own bottle", /^1\|Pot Light\|.*your Smith & Cross/.test(badgeOf(/Smith/)), badgeOf(/Smith/));
+    assert("“Hampden Estate rum” is found in the catalog", /^PA\|Pot Aged\|.*Hampden Estate 8/.test(badgeOf(/Hampden/)), badgeOf(/Hampden/));
+    assert("…with one catalog lookup", CANDIDATE_CALLS === 1, CANDIDATE_CALLS);
+    assert("lime juice gets no style", !lis.filter(function (x) { return /lime juice/.test(txt(x)); })[0].querySelector(".ing-sc"), "");
+    $("#pref-sc").checked = false; $("#pref-sc").dispatchEvent(new Event("change", { bubbles: true })); await delay(200);
+    assert("turning Smuggler's Cove off hides them", !document.querySelector('.item[data-id="c6"] .ing-sc'), "");
+    $("#pref-sc").checked = true; $("#pref-sc").dispatchEvent(new Event("change", { bubbles: true })); await delay(200);
   } catch (e) {
     assert("no exception", false, String(e && e.stack || e));
   }

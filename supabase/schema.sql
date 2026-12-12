@@ -1,12 +1,4 @@
--- House Index schema, exported 2026-11-15 (supabase/sql/export_schema.sql)
---
--- Rebuilds the database on an EMPTY Supabase project, in order: extensions,
--- tables, RLS, functions, the precomputed bottle scores, indexes, foreign keys,
--- policies, triggers, grants. Not a migration: the foreign keys and policies
--- aren't "if not exists", so it isn't meant to be re-run on a live database.
--- The pg_cron schedule for the bottle scores is in supabase/sql/v1.9-part2.sql.
--- Two hand edits to the export, both marked: unique indexes made "if not exists",
--- and the private sharing helpers (below) which this export run left out.
+-- House Index schema, exported 2026-12-12 (supabase/sql/export_schema.sql)
 
 create extension if not exists pg_cron with schema pg_catalog;
 
@@ -19,6 +11,8 @@ create extension if not exists pgcrypto with schema extensions;
 create extension if not exists supabase_vault with schema vault;
 
 create extension if not exists "uuid-ossp" with schema extensions;
+
+create schema if not exists private;
 
 create table if not exists public.ai_calls (
   user_id uuid not null,
@@ -49,6 +43,78 @@ create table if not exists public.bottle_usage (
   count integer not null default 0,
   constraint bottle_usage_kind_check CHECK ((kind = ANY (ARRAY['scan'::text, 'lookup'::text]))),
   constraint bottle_usage_pkey PRIMARY KEY (user_id, usage_date, kind)
+);
+
+create table if not exists public.cb_setlist_items (
+  id uuid not null default gen_random_uuid(),
+  setlist_id uuid not null,
+  song_id uuid not null,
+  "position" integer not null,
+  transpose integer not null default 0,
+  capo integer,
+  notes text,
+  constraint cb_setlist_items_capo_check CHECK (((capo >= 0) AND (capo <= 12))),
+  constraint cb_setlist_items_transpose_check CHECK (((transpose >= '-11'::integer) AND (transpose <= 11))),
+  constraint cb_setlist_items_pkey PRIMARY KEY (id),
+  constraint cb_setlist_items_setlist_id_position_key UNIQUE (setlist_id, "position")
+);
+
+create table if not exists public.cb_setlists (
+  id uuid not null default gen_random_uuid(),
+  user_id uuid not null default auth.uid(),
+  name text not null,
+  event_date date,
+  notes text,
+  offline boolean not null default false,
+  created_at timestamp with time zone not null default now(),
+  constraint cb_setlists_pkey PRIMARY KEY (id)
+);
+
+create table if not exists public.cb_song_revisions (
+  id uuid not null default gen_random_uuid(),
+  song_id uuid not null,
+  chordpro text not null,
+  created_at timestamp with time zone not null default now(),
+  constraint cb_song_revisions_pkey PRIMARY KEY (id)
+);
+
+create table if not exists public.cb_song_shares (
+  song_id uuid not null,
+  shared_with_user_id uuid not null,
+  shared_by_user_id uuid not null default auth.uid(),
+  created_at timestamp with time zone not null default now(),
+  constraint cb_song_shares_pkey PRIMARY KEY (song_id, shared_with_user_id)
+);
+
+create table if not exists public.cb_songs (
+  id uuid not null default gen_random_uuid(),
+  user_id uuid not null default auth.uid(),
+  title text not null,
+  artist text,
+  chordpro text not null,
+  key text,
+  capo integer not null default 0,
+  preferred_transpose integer not null default 0,
+  tempo integer,
+  time_signature text,
+  tuning text not null default 'E A D G B E'::text,
+  duration_sec integer,
+  tags text[] not null default '{}'::text[],
+  source text,
+  notes text,
+  is_favorite boolean not null default false,
+  vocal_rating integer,
+  vocal_comfort text,
+  layout_prefs jsonb not null default '{"columns": "auto", "page_mode": "1-sheet", "font_offset": 0, "show_diagrams": false, "sidebar_notes": {}, "compact_chorus": false, "accidental_pref": "auto"}'::jsonb,
+  last_played_at timestamp with time zone,
+  created_at timestamp with time zone not null default now(),
+  updated_at timestamp with time zone not null default now(),
+  constraint cb_songs_capo_check CHECK (((capo >= 0) AND (capo <= 12))),
+  constraint cb_songs_preferred_transpose_check CHECK (((preferred_transpose >= '-11'::integer) AND (preferred_transpose <= 11))),
+  constraint cb_songs_tempo_check CHECK (((tempo >= 20) AND (tempo <= 300))),
+  constraint cb_songs_vocal_comfort_check CHECK ((vocal_comfort = ANY (ARRAY['too_low'::text, 'sweet_spot'::text, 'high_stretch'::text]))),
+  constraint cb_songs_vocal_rating_check CHECK (((vocal_rating >= 1) AND (vocal_rating <= 5))),
+  constraint cb_songs_pkey PRIMARY KEY (id)
 );
 
 create table if not exists public.coach_usage (
@@ -105,6 +171,8 @@ create table if not exists public.inventory_items (
   status text not null default 'in'::text,
   created_at timestamp with time zone not null default now(),
   product_id uuid,
+  rum_sc_category text,
+  constraint inventory_items_rum_sc_check CHECK (((rum_sc_category IS NULL) OR (rum_sc_category = ANY (ARRAY['1'::text, '2'::text, '3'::text, '4'::text, '5'::text, '6'::text, '7'::text, '8'::text, 'pot_unaged'::text, 'pot_aged'::text, 'column_lightly_aged'::text, 'black_pot'::text, 'cane_other'::text, 'flavored'::text])))),
   constraint inventory_items_section_check CHECK ((section = ANY (ARRAY['bar'::text, 'pantry'::text]))),
   constraint inventory_items_status_check CHECK ((status = ANY (ARRAY['in'::text, 'out'::text]))),
   constraint inventory_items_pkey PRIMARY KEY (id)
@@ -143,6 +211,15 @@ create table if not exists public.meal_plan_entries (
   constraint meal_plan_entries_pkey PRIMARY KEY (id)
 );
 
+create table if not exists public.member_requests (
+  user_id uuid not null,
+  display_name text,
+  email text,
+  approved boolean not null default false,
+  requested_at timestamp with time zone not null default now(),
+  constraint member_requests_pkey PRIMARY KEY (user_id)
+);
+
 create table if not exists public.pairing_usage (
   user_id uuid not null,
   usage_date date not null,
@@ -159,6 +236,8 @@ create table if not exists public.profiles (
   diet_prefs jsonb not null default '{}'::jsonb,
   grocery_prefs jsonb not null default '{}'::jsonb,
   kroger_prefs jsonb not null default '{}'::jsonb,
+  chord_prefs jsonb not null default '{}'::jsonb,
+  bar_prefs jsonb not null default '{}'::jsonb,
   constraint profiles_pkey PRIMARY KEY (id)
 );
 
@@ -203,6 +282,8 @@ create table if not exists public.recipes (
   created_at timestamp with time zone default now(),
   updated_at timestamp with time zone default now(),
   is_favorite boolean not null default false,
+  codex_family text,
+  constraint recipes_codex_family_check CHECK (((codex_family IS NULL) OR (codex_family = ANY (ARRAY['old-fashioned'::text, 'martini'::text, 'daiquiri'::text, 'sidecar'::text, 'highball'::text, 'flip'::text])))),
   constraint recipes_section_check CHECK ((section = ANY (ARRAY['kitchen'::text, 'bar'::text]))),
   constraint recipes_pkey PRIMARY KEY (id)
 );
@@ -212,6 +293,7 @@ create table if not exists public.spirit_aliases (
   product_id uuid not null,
   source_id text,
   created_at timestamp with time zone not null default now(),
+  created_by uuid,
   constraint spirit_aliases_pkey PRIMARY KEY (alias_norm)
 );
 
@@ -283,6 +365,8 @@ create table if not exists public.spirit_products (
   created_at timestamp with time zone not null default now(),
   researched_at timestamp with time zone,
   created_by uuid,
+  rum_sc_category text,
+  constraint spirit_products_rum_sc_check CHECK (((rum_sc_category IS NULL) OR (rum_sc_category = ANY (ARRAY['1'::text, '2'::text, '3'::text, '4'::text, '5'::text, '6'::text, '7'::text, '8'::text, 'pot_unaged'::text, 'pot_aged'::text, 'column_lightly_aged'::text, 'black_pot'::text, 'cane_other'::text, 'flavored'::text])))),
   constraint spirit_products_pkey PRIMARY KEY (id)
 );
 
@@ -332,6 +416,12 @@ create table if not exists public.spirit_reviews (
   constraint spirit_reviews_source_id_source_ref_key UNIQUE (source_id, source_ref)
 );
 
+create table if not exists public.spirit_reviews_score_backup_20261121 (
+  id uuid not null,
+  score_10 numeric(4,2),
+  constraint spirit_reviews_score_backup_20261121_pkey PRIMARY KEY (id)
+);
+
 create table if not exists public.spirit_summaries (
   product_id uuid not null,
   summary_text text not null,
@@ -346,6 +436,16 @@ alter table public.ai_calls enable row level security;
 alter table public.ai_usage enable row level security;
 
 alter table public.bottle_usage enable row level security;
+
+alter table public.cb_setlist_items enable row level security;
+
+alter table public.cb_setlists enable row level security;
+
+alter table public.cb_song_revisions enable row level security;
+
+alter table public.cb_song_shares enable row level security;
+
+alter table public.cb_songs enable row level security;
 
 alter table public.coach_usage enable row level security;
 
@@ -366,6 +466,8 @@ alter table public.kroger_matches enable row level security;
 alter table public.kroger_tokens enable row level security;
 
 alter table public.meal_plan_entries enable row level security;
+
+alter table public.member_requests enable row level security;
 
 alter table public.pairing_usage enable row level security;
 
@@ -393,7 +495,173 @@ alter table public.spirit_reports enable row level security;
 
 alter table public.spirit_reviews enable row level security;
 
+alter table public.spirit_reviews_score_backup_20261121 enable row level security;
+
 alter table public.spirit_summaries enable row level security;
+
+CREATE OR REPLACE FUNCTION private.add_member_request()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+  insert into public.member_requests (user_id, display_name, email)
+  values (new.id, left(nullif(btrim(new.raw_user_meta_data ->> 'display_name'), ''), 40), new.email)
+  on conflict (user_id) do nothing;
+  return new;
+end;
+$function$
+;
+
+CREATE OR REPLACE FUNCTION private.cb_owns_setlist(p_setlist_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select exists (
+    select 1 from public.cb_setlists sl
+    where sl.id = p_setlist_id and sl.user_id = auth.uid()
+  );
+$function$
+;
+
+CREATE OR REPLACE FUNCTION private.cb_owns_song(p_song_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select exists (
+    select 1 from public.cb_songs s
+    where s.id = p_song_id and s.user_id = auth.uid()
+  );
+$function$
+;
+
+CREATE OR REPLACE FUNCTION private.cb_song_shared_with_me(p_song_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select exists (
+    select 1 from public.cb_song_shares sh
+    where sh.song_id = p_song_id and sh.shared_with_user_id = auth.uid()
+  );
+$function$
+;
+
+CREATE OR REPLACE FUNCTION private.owns_recipe(rid uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select exists (select 1 from public.recipes where id = rid and user_id = auth.uid());
+$function$
+;
+
+CREATE OR REPLACE FUNCTION private.recipe_shared_with_me(rid uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select exists (select 1 from public.recipe_shares where recipe_id = rid and shared_with_user_id = auth.uid());
+$function$
+;
+
+CREATE OR REPLACE FUNCTION private.require_approved_member()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+  if auth.uid() is not null and not public.is_approved_member() then
+    raise exception 'This profile is waiting for approval' using errcode = '42501';
+  end if;
+  return new;
+end;
+$function$
+;
+
+CREATE OR REPLACE FUNCTION private.user_usage(p_days integer DEFAULT 7)
+ RETURNS TABLE(name text, email text, approved boolean, joined date, last_sign_in timestamp with time zone, last_ai_call timestamp with time zone, ai_calls bigint, failed_calls bigint, by_feature text, tokens_in bigint, tokens_out bigint, web_searches bigint, today_generations integer, today_imports integer, today_coach integer, today_pairings integer, today_ideas integer, today_cocktail_options integer, today_label_scans integer, today_bottle_lookups integer, recipes bigint, cocktails bigint)
+ LANGUAGE sql
+ STABLE
+ SET search_path TO ''
+AS $function$
+  with since as (select now() - make_interval(days => greatest(p_days, 1)) as t),
+  today as (select (now() at time zone 'utc')::date as d),
+  calls as (
+    select a.user_id, count(*) as n, count(*) filter (where not a.valid) as failed,
+           sum(coalesce(a.input_tokens, 0) + coalesce(a.cache_read_tokens, 0)) as tin,
+           sum(coalesce(a.output_tokens, 0)) as tout, sum(coalesce(a.web_searches, 0)) as ws
+    from public.ai_calls a, since where a.created_at >= since.t
+    group by a.user_id
+  ),
+  features as (
+    select f.user_id, string_agg(f.task || ' ×' || f.n, ', ' order by f.n desc, f.task) as list
+    from (select a.user_id, a.task, count(*) as n from public.ai_calls a, since
+          where a.created_at >= since.t group by a.user_id, a.task) f
+    group by f.user_id
+  ),
+  last_call as (select a.user_id, max(a.created_at) as at from public.ai_calls a group by a.user_id),
+  books as (
+    select r.user_id, count(*) filter (where r.section = 'kitchen') as k, count(*) filter (where r.section = 'bar') as b
+    from public.recipes r group by r.user_id
+  )
+  select coalesce(m.display_name, split_part(u.email, '@', 1)), u.email, coalesce(m.approved, false),
+         u.created_at::date, u.last_sign_in_at,
+         lc.at, coalesce(c.n, 0), coalesce(c.failed, 0), f.list,
+         coalesce(c.tin, 0), coalesce(c.tout, 0), coalesce(c.ws, 0),
+         coalesce((select g.count from public.generation_usage g, today where g.user_id = u.id and g.usage_date = today.d), 0),
+         coalesce((select e.count from public.extraction_usage e, today where e.user_id = u.id and e.usage_date = today.d), 0),
+         coalesce((select x.count from public.coach_usage x, today where x.user_id = u.id and x.usage_date = today.d), 0),
+         coalesce((select p.count from public.pairing_usage p, today where p.user_id = u.id and p.usage_date = today.d), 0),
+         coalesce((select i.count from public.ai_usage i, today where i.user_id = u.id and i.usage_date = today.d and i.kind = 'ideas'), 0),
+         coalesce((select i.count from public.ai_usage i, today where i.user_id = u.id and i.usage_date = today.d and i.kind = 'pair_options'), 0),
+         coalesce((select s.count from public.bottle_usage s, today where s.user_id = u.id and s.usage_date = today.d and s.kind = 'scan'), 0),
+         coalesce((select s.count from public.bottle_usage s, today where s.user_id = u.id and s.usage_date = today.d and s.kind = 'lookup'), 0),
+         coalesce(bk.k, 0), coalesce(bk.b, 0)
+  from auth.users u
+  left join public.member_requests m on m.user_id = u.id
+  left join calls c on c.user_id = u.id
+  left join features f on f.user_id = u.id
+  left join last_call lc on lc.user_id = u.id
+  left join books bk on bk.user_id = u.id
+  order by greatest(lc.at, u.last_sign_in_at, u.created_at) desc nulls last;
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.cb_my_people()
+ RETURNS TABLE(id uuid, display_name text)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select p.id, p.display_name
+  from public.profiles p
+  where p.id = auth.uid()
+     or p.id in (select s.shared_with_user_id from public.cb_song_shares s where s.shared_by_user_id = auth.uid())
+     or p.id in (select s.shared_by_user_id from public.cb_song_shares s where s.shared_with_user_id = auth.uid());
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.cb_set_updated_at()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+begin
+  new.updated_at := now();
+  return new;
+end;
+$function$
+;
 
 CREATE OR REPLACE FUNCTION public.handle_updated_at()
  RETURNS trigger
@@ -545,6 +813,16 @@ end;
 $function$
 ;
 
+CREATE OR REPLACE FUNCTION public.is_approved_member()
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select coalesce((select approved from public.member_requests where user_id = auth.uid()), false);
+$function$
+;
+
 CREATE OR REPLACE FUNCTION public.log_ai_call(p_task text, p_model text, p_valid boolean, p_latency_ms integer, p_escalated boolean DEFAULT false, p_input_tokens integer DEFAULT NULL::integer, p_output_tokens integer DEFAULT NULL::integer, p_cache_read_tokens integer DEFAULT NULL::integer, p_web_searches integer DEFAULT NULL::integer, p_user_id uuid DEFAULT NULL::uuid)
  RETURNS void
  LANGUAGE plpgsql
@@ -569,7 +847,9 @@ CREATE OR REPLACE FUNCTION public.lookup_user_id_by_email(lookup_email text)
  SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-  select id from auth.users where lower(email) = lower(lookup_email) limit 1;
+  select u.id from auth.users u
+  where (select public.is_approved_member()) and lower(u.email) = lower(lookup_email)
+  limit 1;
 $function$
 ;
 
@@ -581,9 +861,10 @@ CREATE OR REPLACE FUNCTION public.my_people()
 AS $function$
   select p.id, p.display_name
   from public.profiles p
-  where p.id = auth.uid()
+  where (select public.is_approved_member())
+    and (p.id = auth.uid()
      or p.id in (select s.shared_with_user_id from public.recipe_shares s where s.shared_by_user_id = auth.uid())
-     or p.id in (select s.shared_by_user_id from public.recipe_shares s where s.shared_with_user_id = auth.uid());
+     or p.id in (select s.shared_by_user_id from public.recipe_shares s where s.shared_with_user_id = auth.uid()));
 $function$
 ;
 
@@ -631,39 +912,18 @@ begin
      or length(p_alias_norm) not between 2 and 200 then
     return;
   end if;
-  insert into public.spirit_aliases (alias_norm, product_id)
-  select p_alias_norm, p.id from public.spirit_products p where p.id = p_product
+  -- The typed name and the bottle's name must share words, in either direction
+  -- ("blantons" in "blantons original single barrel bourbon", or the reverse).
+  insert into public.spirit_aliases (alias_norm, product_id, created_by)
+  select p_alias_norm, p.id, auth.uid()
+  from public.spirit_products p
+  where p.id = p_product
+    and greatest(extensions.word_similarity(p_alias_norm, p.name_norm),
+                 extensions.word_similarity(p.name_norm, p_alias_norm)) >= 0.3
   on conflict (alias_norm) do nothing;
 end;
 $function$
 ;
-
--- ---------------------------------------------------------------------------
--- HAND-ADDED: the two helpers the sharing policies call (private.owns_recipe,
--- private.recipe_shared_with_me). They live in the `private` schema, which this
--- export run didn't cover (export_schema.sql includes it now). Rebuilt from the
--- README's definitions, which show them in `public`; the live policies call them
--- in `private`. Replace this block with the real definitions at the next export.
--- They read the other table without re-triggering its RLS, which breaks the
--- recipes <-> recipe_shares policy cycle ("infinite recursion detected in policy").
-create schema if not exists private;
-grant usage on schema private to authenticated;
-
-create or replace function private.owns_recipe(rid uuid)
-returns boolean language sql security definer set search_path = '' stable as $$
-  select exists (select 1 from public.recipes where id = rid and user_id = auth.uid());
-$$;
-
-create or replace function private.recipe_shared_with_me(rid uuid)
-returns boolean language sql security definer set search_path = '' stable as $$
-  select exists (select 1 from public.recipe_shares where recipe_id = rid and shared_with_user_id = auth.uid());
-$$;
-
-revoke execute on function private.owns_recipe(uuid) from public;
-grant execute on function private.owns_recipe(uuid) to authenticated;
-revoke execute on function private.recipe_shared_with_me(uuid) from public;
-grant execute on function private.recipe_shared_with_me(uuid) to authenticated;
--- ---------------------------------------------------------------------------
 
 create materialized view if not exists public.spirit_consensus as
  WITH w AS (
@@ -683,6 +943,7 @@ create materialized view if not exists public.spirit_consensus as
  SELECT p.id AS product_id,
     p.canonical_name,
     p.category,
+    p.rum_sc_category,
     count(*) AS n_reviews,
     count(DISTINCT w.source_id) AS n_sources,
     round((sum((w.w * w.score_10)) / sum(w.w)), 2) AS score_exact,
@@ -695,7 +956,15 @@ create materialized view if not exists public.spirit_consensus as
     round(((sum((w.w * w.score_10)) + 7.0) / (sum(w.w) + (1)::numeric)), 2) AS rank_score
    FROM (w
      JOIN spirit_products p ON ((p.id = w.product_id)))
-  GROUP BY p.id, p.canonical_name, p.category;
+  GROUP BY p.id, p.canonical_name, p.category, p.rum_sc_category;
+
+CREATE INDEX IF NOT EXISTS cb_setlist_items_order_idx ON public.cb_setlist_items USING btree (setlist_id, "position");
+
+CREATE INDEX IF NOT EXISTS cb_song_revisions_song_idx ON public.cb_song_revisions USING btree (song_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS cb_songs_title_trgm_idx ON public.cb_songs USING gin (title gin_trgm_ops);
+
+CREATE INDEX IF NOT EXISTS cb_songs_user_title_idx ON public.cb_songs USING btree (user_id, title);
 
 CREATE INDEX IF NOT EXISTS grocery_manual_items_user ON public.grocery_manual_items USING btree (user_id);
 
@@ -715,6 +984,8 @@ CREATE INDEX IF NOT EXISTS spirit_consensus_best ON public.spirit_consensus USIN
 
 CREATE UNIQUE INDEX IF NOT EXISTS spirit_consensus_product ON public.spirit_consensus USING btree (product_id);
 
+CREATE INDEX IF NOT EXISTS spirit_consensus_rum_sc ON public.spirit_consensus USING btree (confidence, rum_sc_category, rank_score DESC) WHERE (category = 'rum'::text);
+
 CREATE UNIQUE INDEX IF NOT EXISTS spirit_lookups_one_running ON public.spirit_lookups USING btree (name_norm) WHERE (status = 'running'::text);
 
 CREATE INDEX IF NOT EXISTS spirit_lookups_recent ON public.spirit_lookups USING btree (name_norm, created_at DESC);
@@ -732,6 +1003,22 @@ alter table public.ai_calls add constraint ai_calls_user_id_fkey FOREIGN KEY (us
 alter table public.ai_usage add constraint ai_usage_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 alter table public.bottle_usage add constraint bottle_usage_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
+alter table public.cb_setlist_items add constraint cb_setlist_items_setlist_id_fkey FOREIGN KEY (setlist_id) REFERENCES cb_setlists(id) ON DELETE CASCADE;
+
+alter table public.cb_setlist_items add constraint cb_setlist_items_song_id_fkey FOREIGN KEY (song_id) REFERENCES cb_songs(id) ON DELETE CASCADE;
+
+alter table public.cb_setlists add constraint cb_setlists_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
+alter table public.cb_song_revisions add constraint cb_song_revisions_song_id_fkey FOREIGN KEY (song_id) REFERENCES cb_songs(id) ON DELETE CASCADE;
+
+alter table public.cb_song_shares add constraint cb_song_shares_shared_by_user_id_fkey FOREIGN KEY (shared_by_user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
+alter table public.cb_song_shares add constraint cb_song_shares_shared_with_user_id_fkey FOREIGN KEY (shared_with_user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
+alter table public.cb_song_shares add constraint cb_song_shares_song_id_fkey FOREIGN KEY (song_id) REFERENCES cb_songs(id) ON DELETE CASCADE;
+
+alter table public.cb_songs add constraint cb_songs_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 alter table public.coach_usage add constraint coach_usage_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
@@ -761,6 +1048,8 @@ alter table public.meal_plan_entries add constraint meal_plan_entries_recipe_id_
 
 alter table public.meal_plan_entries add constraint meal_plan_entries_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
+alter table public.member_requests add constraint member_requests_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
 alter table public.pairing_usage add constraint pairing_usage_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 alter table public.profiles add constraint profiles_id_fkey FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE;
@@ -772,6 +1061,8 @@ alter table public.recipe_shares add constraint recipe_shares_shared_by_user_id_
 alter table public.recipe_shares add constraint recipe_shares_shared_with_user_id_fkey FOREIGN KEY (shared_with_user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 alter table public.recipes add constraint recipes_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
+alter table public.spirit_aliases add constraint spirit_aliases_created_by_fkey FOREIGN KEY (created_by) REFERENCES auth.users(id) ON DELETE SET NULL;
 
 alter table public.spirit_aliases add constraint spirit_aliases_product_id_fkey FOREIGN KEY (product_id) REFERENCES spirit_products(id) ON DELETE CASCADE;
 
@@ -807,35 +1098,117 @@ alter table public.spirit_reviews add constraint spirit_reviews_source_id_fkey F
 
 alter table public.spirit_summaries add constraint spirit_summaries_product_id_fkey FOREIGN KEY (product_id) REFERENCES spirit_products(id) ON DELETE CASCADE;
 
+create policy "approved members only" on public.ai_usage as restrictive for all to authenticated
+  using (( SELECT is_approved_member() AS is_approved_member))
+  with check (( SELECT is_approved_member() AS is_approved_member));
+
 create policy "users see their ai usage" on public.ai_usage as permissive for select to authenticated
   using ((user_id = auth.uid()));
 
+create policy "approved members only" on public.bottle_usage as restrictive for all to authenticated
+  using (( SELECT is_approved_member() AS is_approved_member))
+  with check (( SELECT is_approved_member() AS is_approved_member));
+
 create policy "users see their usage" on public.bottle_usage as permissive for select to authenticated
   using ((user_id = auth.uid()));
+
+create policy "approved members only" on public.cb_setlist_items as restrictive for all to authenticated
+  using (( SELECT is_approved_member() AS is_approved_member))
+  with check (( SELECT is_approved_member() AS is_approved_member));
+
+create policy cb_setlist_items_owner_all on public.cb_setlist_items as permissive for all to authenticated
+  using (private.cb_owns_setlist(setlist_id))
+  with check (private.cb_owns_setlist(setlist_id));
+
+create policy "approved members only" on public.cb_setlists as restrictive for all to authenticated
+  using (( SELECT is_approved_member() AS is_approved_member))
+  with check (( SELECT is_approved_member() AS is_approved_member));
+
+create policy cb_setlists_owner_all on public.cb_setlists as permissive for all to authenticated
+  using ((user_id = auth.uid()))
+  with check ((user_id = auth.uid()));
+
+create policy "approved members only" on public.cb_song_revisions as restrictive for all to authenticated
+  using (( SELECT is_approved_member() AS is_approved_member))
+  with check (( SELECT is_approved_member() AS is_approved_member));
+
+create policy cb_song_revisions_owner_all on public.cb_song_revisions as permissive for all to authenticated
+  using (private.cb_owns_song(song_id))
+  with check (private.cb_owns_song(song_id));
+
+create policy "approved members only" on public.cb_song_shares as restrictive for all to authenticated
+  using (( SELECT is_approved_member() AS is_approved_member))
+  with check (( SELECT is_approved_member() AS is_approved_member));
+
+create policy cb_song_shares_owner_all on public.cb_song_shares as permissive for all to authenticated
+  using (((shared_by_user_id = auth.uid()) OR private.cb_owns_song(song_id)))
+  with check (((shared_by_user_id = auth.uid()) AND private.cb_owns_song(song_id)));
+
+create policy cb_song_shares_recipient_select on public.cb_song_shares as permissive for select to authenticated
+  using ((shared_with_user_id = auth.uid()));
+
+create policy "approved members only" on public.cb_songs as restrictive for all to authenticated
+  using (( SELECT is_approved_member() AS is_approved_member))
+  with check (( SELECT is_approved_member() AS is_approved_member));
+
+create policy cb_songs_owner_all on public.cb_songs as permissive for all to authenticated
+  using ((user_id = auth.uid()))
+  with check ((user_id = auth.uid()));
+
+create policy cb_songs_shared_select on public.cb_songs as permissive for select to authenticated
+  using (private.cb_song_shared_with_me(id));
+
+create policy "approved members only" on public.grocery_basket_items as restrictive for all to authenticated
+  using (( SELECT is_approved_member() AS is_approved_member))
+  with check (( SELECT is_approved_member() AS is_approved_member));
 
 create policy "owners manage their grocery basket" on public.grocery_basket_items as permissive for all to authenticated
   using ((user_id = auth.uid()))
   with check ((user_id = auth.uid()));
 
+create policy "approved members only" on public.grocery_checked_items as restrictive for all to authenticated
+  using (( SELECT is_approved_member() AS is_approved_member))
+  with check (( SELECT is_approved_member() AS is_approved_member));
+
 create policy "owners manage their checked grocery items" on public.grocery_checked_items as permissive for all to authenticated
   using ((user_id = auth.uid()))
   with check ((user_id = auth.uid()));
+
+create policy "approved members only" on public.grocery_manual_items as restrictive for all to authenticated
+  using (( SELECT is_approved_member() AS is_approved_member))
+  with check (( SELECT is_approved_member() AS is_approved_member));
 
 create policy "owners manage their manual grocery items" on public.grocery_manual_items as permissive for all to authenticated
   using ((user_id = auth.uid()))
   with check ((user_id = auth.uid()));
 
+create policy "approved members only" on public.inventory_items as restrictive for all to authenticated
+  using (( SELECT is_approved_member() AS is_approved_member))
+  with check (( SELECT is_approved_member() AS is_approved_member));
+
 create policy "owners manage their inventory" on public.inventory_items as permissive for all to authenticated
   using ((user_id = auth.uid()))
   with check ((user_id = auth.uid()));
+
+create policy "approved members only" on public.kroger_matches as restrictive for all to authenticated
+  using (( SELECT is_approved_member() AS is_approved_member))
+  with check (( SELECT is_approved_member() AS is_approved_member));
 
 create policy "owners manage their kroger matches" on public.kroger_matches as permissive for all to authenticated
   using ((user_id = auth.uid()))
   with check ((user_id = auth.uid()));
 
+create policy "approved members only" on public.kroger_tokens as restrictive for all to authenticated
+  using (( SELECT is_approved_member() AS is_approved_member))
+  with check (( SELECT is_approved_member() AS is_approved_member));
+
 create policy "owners manage their kroger tokens" on public.kroger_tokens as permissive for all to authenticated
   using ((user_id = auth.uid()))
   with check ((user_id = auth.uid()));
+
+create policy "approved members only" on public.meal_plan_entries as restrictive for all to authenticated
+  using (( SELECT is_approved_member() AS is_approved_member))
+  with check (( SELECT is_approved_member() AS is_approved_member));
 
 create policy "owners manage their meal plan" on public.meal_plan_entries as permissive for all to authenticated
   using ((user_id = auth.uid()))
@@ -851,12 +1224,27 @@ create policy "Users can update own profile" on public.profiles as permissive fo
 create policy "Users can view own profile" on public.profiles as permissive for select to authenticated
   using ((auth.uid() = id));
 
+create policy "approved members only" on public.profiles as restrictive for all to authenticated
+  using (( SELECT is_approved_member() AS is_approved_member))
+  with check (( SELECT is_approved_member() AS is_approved_member));
+
+create policy "approved members only" on public.rating_sources as restrictive for all to authenticated
+  using (( SELECT is_approved_member() AS is_approved_member))
+  with check (( SELECT is_approved_member() AS is_approved_member));
+
 create policy "signed-in read" on public.rating_sources as permissive for select to authenticated
   using (true);
+
+create policy "approved members only" on public.recipe_shares as restrictive for all to authenticated
+  using (( SELECT is_approved_member() AS is_approved_member))
+  with check (( SELECT is_approved_member() AS is_approved_member));
 
 create policy "owners manage shares on their recipes" on public.recipe_shares as permissive for all to authenticated
   using ((shared_by_user_id = auth.uid()))
   with check (((shared_by_user_id = auth.uid()) AND private.owns_recipe(recipe_id)));
+
+create policy "recipients can remove a share directed at them" on public.recipe_shares as permissive for delete to authenticated
+  using ((shared_with_user_id = auth.uid()));
 
 create policy "recipients view shares directed at them" on public.recipe_shares as permissive for select to authenticated
   using ((shared_with_user_id = auth.uid()));
@@ -874,17 +1262,37 @@ create policy "Users can update own recipes" on public.recipes as permissive for
 create policy "Users can view own recipes" on public.recipes as permissive for select to authenticated
   using ((auth.uid() = user_id));
 
+create policy "approved members only" on public.recipes as restrictive for all to authenticated
+  using (( SELECT is_approved_member() AS is_approved_member))
+  with check (( SELECT is_approved_member() AS is_approved_member));
+
 create policy "recipes shared with you are viewable" on public.recipes as permissive for select to authenticated
   using (private.recipe_shared_with_me(id));
+
+create policy "approved members only" on public.spirit_aliases as restrictive for all to authenticated
+  using (( SELECT is_approved_member() AS is_approved_member))
+  with check (( SELECT is_approved_member() AS is_approved_member));
 
 create policy "signed-in read" on public.spirit_aliases as permissive for select to authenticated
   using (true);
 
+create policy "approved members only" on public.spirit_barcodes as restrictive for all to authenticated
+  using (( SELECT is_approved_member() AS is_approved_member))
+  with check (( SELECT is_approved_member() AS is_approved_member));
+
 create policy "signed-in read" on public.spirit_barcodes as permissive for select to authenticated
   using (true);
 
+create policy "approved members only" on public.spirit_community as restrictive for all to authenticated
+  using (( SELECT is_approved_member() AS is_approved_member))
+  with check (( SELECT is_approved_member() AS is_approved_member));
+
 create policy "signed-in read" on public.spirit_community as permissive for select to authenticated
   using (true);
+
+create policy "approved members only" on public.spirit_lookup_queue as restrictive for all to authenticated
+  using (( SELECT is_approved_member() AS is_approved_member))
+  with check (( SELECT is_approved_member() AS is_approved_member));
 
 create policy "users add lookups" on public.spirit_lookup_queue as permissive for insert to authenticated
   with check ((user_id = auth.uid()));
@@ -892,11 +1300,23 @@ create policy "users add lookups" on public.spirit_lookup_queue as permissive fo
 create policy "users see their lookups" on public.spirit_lookup_queue as permissive for select to authenticated
   using ((user_id = auth.uid()));
 
+create policy "approved members only" on public.spirit_lookups as restrictive for all to authenticated
+  using (( SELECT is_approved_member() AS is_approved_member))
+  with check (( SELECT is_approved_member() AS is_approved_member));
+
 create policy "signed-in read" on public.spirit_lookups as permissive for select to authenticated
   using (true);
 
+create policy "approved members only" on public.spirit_products as restrictive for all to authenticated
+  using (( SELECT is_approved_member() AS is_approved_member))
+  with check (( SELECT is_approved_member() AS is_approved_member));
+
 create policy "signed-in read" on public.spirit_products as permissive for select to authenticated
   using (true);
+
+create policy "approved members only" on public.spirit_reports as restrictive for all to authenticated
+  using (( SELECT is_approved_member() AS is_approved_member))
+  with check (( SELECT is_approved_member() AS is_approved_member));
 
 create policy "users report" on public.spirit_reports as permissive for insert to authenticated
   with check ((user_id = auth.uid()));
@@ -904,13 +1324,68 @@ create policy "users report" on public.spirit_reports as permissive for insert t
 create policy "users see their reports" on public.spirit_reports as permissive for select to authenticated
   using ((user_id = auth.uid()));
 
+create policy "approved members only" on public.spirit_reviews as restrictive for all to authenticated
+  using (( SELECT is_approved_member() AS is_approved_member))
+  with check (( SELECT is_approved_member() AS is_approved_member));
+
 create policy "signed-in read matched" on public.spirit_reviews as permissive for select to authenticated
   using ((match_status = ANY (ARRAY['auto'::text, 'confirmed'::text])));
+
+create policy "approved members only" on public.spirit_summaries as restrictive for all to authenticated
+  using (( SELECT is_approved_member() AS is_approved_member))
+  with check (( SELECT is_approved_member() AS is_approved_member));
 
 create policy "signed-in read" on public.spirit_summaries as permissive for select to authenticated
   using (true);
 
+CREATE TRIGGER cb_songs_updated_at BEFORE UPDATE ON public.cb_songs FOR EACH ROW EXECUTE FUNCTION cb_set_updated_at();
+
+CREATE TRIGGER member_request_on_signup AFTER INSERT ON auth.users FOR EACH ROW EXECUTE FUNCTION private.add_member_request();
+
+CREATE TRIGGER require_approved_member BEFORE INSERT OR UPDATE ON public.ai_calls FOR EACH ROW EXECUTE FUNCTION private.require_approved_member();
+
+CREATE TRIGGER require_approved_member BEFORE INSERT OR UPDATE ON public.spirit_aliases FOR EACH ROW EXECUTE FUNCTION private.require_approved_member();
+
+CREATE TRIGGER require_approved_member BEFORE INSERT OR UPDATE ON public.ai_usage FOR EACH ROW EXECUTE FUNCTION private.require_approved_member();
+
+CREATE TRIGGER require_approved_member BEFORE INSERT OR UPDATE ON public.bottle_usage FOR EACH ROW EXECUTE FUNCTION private.require_approved_member();
+
+CREATE TRIGGER require_approved_member BEFORE INSERT OR UPDATE ON public.coach_usage FOR EACH ROW EXECUTE FUNCTION private.require_approved_member();
+
+CREATE TRIGGER require_approved_member BEFORE INSERT OR UPDATE ON public.extraction_usage FOR EACH ROW EXECUTE FUNCTION private.require_approved_member();
+
+CREATE TRIGGER require_approved_member BEFORE INSERT OR UPDATE ON public.generation_usage FOR EACH ROW EXECUTE FUNCTION private.require_approved_member();
+
+CREATE TRIGGER require_approved_member BEFORE INSERT OR UPDATE ON public.pairing_usage FOR EACH ROW EXECUTE FUNCTION private.require_approved_member();
+
 CREATE TRIGGER set_updated_at BEFORE UPDATE ON public.recipes FOR EACH ROW EXECUTE FUNCTION handle_updated_at();
+
+revoke execute on function private.add_member_request() from public;
+
+revoke execute on function private.cb_owns_setlist(p_setlist_id uuid) from public;
+
+revoke execute on function private.cb_owns_song(p_song_id uuid) from public;
+
+revoke execute on function private.cb_song_shared_with_me(p_song_id uuid) from public;
+
+revoke execute on function private.owns_recipe(rid uuid) from public;
+grant execute on function private.owns_recipe(rid uuid) to authenticated;
+
+revoke execute on function private.recipe_shared_with_me(rid uuid) from public;
+grant execute on function private.recipe_shared_with_me(rid uuid) to authenticated;
+
+revoke execute on function private.require_approved_member() from public;
+
+revoke execute on function private.user_usage(p_days integer) from public;
+
+revoke execute on function public.cb_my_people() from public;
+grant execute on function public.cb_my_people() to authenticated;
+grant execute on function public.cb_my_people() to service_role;
+
+revoke execute on function public.cb_set_updated_at() from public;
+grant execute on function public.cb_set_updated_at() to anon;
+grant execute on function public.cb_set_updated_at() to authenticated;
+grant execute on function public.cb_set_updated_at() to service_role;
 
 revoke execute on function public.handle_updated_at() from public;
 grant execute on function public.handle_updated_at() to anon;
@@ -940,6 +1415,10 @@ grant execute on function public.increment_generation_usage(daily_limit integer)
 revoke execute on function public.increment_pairing_usage(daily_limit integer) from public;
 grant execute on function public.increment_pairing_usage(daily_limit integer) to authenticated;
 grant execute on function public.increment_pairing_usage(daily_limit integer) to service_role;
+
+revoke execute on function public.is_approved_member() from public;
+grant execute on function public.is_approved_member() to authenticated;
+grant execute on function public.is_approved_member() to service_role;
 
 revoke execute on function public.log_ai_call(p_task text, p_model text, p_valid boolean, p_latency_ms integer, p_escalated boolean, p_input_tokens integer, p_output_tokens integer, p_cache_read_tokens integer, p_web_searches integer, p_user_id uuid) from public;
 grant execute on function public.log_ai_call(p_task text, p_model text, p_valid boolean, p_latency_ms integer, p_escalated boolean, p_input_tokens integer, p_output_tokens integer, p_cache_read_tokens integer, p_web_searches integer, p_user_id uuid) to authenticated;

@@ -6,7 +6,7 @@
   // release ships (minor for features and fixes, e.g. 1.1; major for a big
   // change). It is a label for people, separate from the service worker's
   // cache VERSION in sw.js, which only needs bumping to retire old caches.
-  const APP_VERSION = "2.4.1";
+  const APP_VERSION = "2.4.2";
 
   // ---------- State ----------
   let section = "recipes"; // "recipes" | "cocktails"
@@ -75,14 +75,14 @@
   const CODEX_BY_ID = new Map(CODEX_FAMILIES.map((f) => [f.id, f]));
 
   const SC_CATEGORIES = [
-    { id: "1", num: 1, badge: "①", short: "Pot Light",      full: "Pot Still Lightly Aged" },
-    { id: "2", num: 2, badge: "②", short: "Blend Light",    full: "Blended Lightly Aged" },
-    { id: "3", num: 3, badge: "③", short: "Blend Aged",     full: "Blended Aged" },
-    { id: "4", num: 4, badge: "④", short: "Column Aged",    full: "Column Still Aged" },
-    { id: "5", num: 5, badge: "⑤", short: "Black",          full: "Black Blended" },
-    { id: "6", num: 6, badge: "⑥", short: "Black OP",       full: "Black Blended Overproof" },
-    { id: "7", num: 7, badge: "⑦", short: "Agricole Blanc", full: "Cane AOC Martinique Agricole Blanc" },
-    { id: "8", num: 8, badge: "⑧", short: "Agricole Vieux", full: "Cane AOC Martinique Agricole Vieux" },
+    { id: "1", num: 1, badge: "1", short: "Pot Light",      full: "Pot Still Lightly Aged" },
+    { id: "2", num: 2, badge: "2", short: "Blend Light",    full: "Blended Lightly Aged" },
+    { id: "3", num: 3, badge: "3", short: "Blend Aged",     full: "Blended Aged" },
+    { id: "4", num: 4, badge: "4", short: "Column Aged",    full: "Column Still Aged" },
+    { id: "5", num: 5, badge: "5", short: "Black",          full: "Black Blended" },
+    { id: "6", num: 6, badge: "6", short: "Black OP",       full: "Black Blended Overproof" },
+    { id: "7", num: 7, badge: "7", short: "Agricole Blanc", full: "Cane AOC Martinique Agricole Blanc" },
+    { id: "8", num: 8, badge: "8", short: "Agricole Vieux", full: "Cane AOC Martinique Agricole Vieux" },
     { id: "pot_unaged",          num: null, badge: "PU", short: "Pot Unaged",   full: "Pot Still Unaged" },
     { id: "pot_aged",            num: null, badge: "PA", short: "Pot Aged",     full: "Pot Still Aged" },
     { id: "column_lightly_aged", num: null, badge: "CL", short: "Column Light", full: "Column Still Lightly Aged" },
@@ -2076,7 +2076,7 @@
     if (item.section === "bar") {
       const scId = barPrefs.smugglersCove && item.category === "rum" ? effectiveRumSc(item) : null;
       const sc = scId ? SC_BY_ID.get(scId) : null;
-      const scNote = sc ? ` — SC ${sc.badge} ${sc.full}` : "";
+      const scNote = sc ? ` — Smuggler's Cove ${sc.badge}, ${sc.full}` : "";
       if (item.name) return `${invCap(item.category)} (${item.name}${scNote})`;
       return sc ? `${invCap(item.category)} (${sc.full})` : invCap(item.category);
     }
@@ -2184,9 +2184,9 @@
       const own = item.rum_sc_category;
       const meta = item.product_id && bottles.ownedMeta.get(item.product_id);
       const fromCatalog = meta && SC_BY_ID.get(meta.rum_sc_category);
-      const first = fromCatalog ? `Catalog: ${fromCatalog.badge} ${esc(fromCatalog.short)}` : "SC?";
+      const first = fromCatalog ? `Catalog style: ${fromCatalog.badge} · ${esc(fromCatalog.short)}` : "Smuggler’s Cove style…";
       return `<option value=""${own ? "" : " selected"}>${first}</option>` + SC_CATEGORIES.map((c) =>
-        `<option value="${c.id}"${own === c.id ? " selected" : ""}>${c.badge} ${esc(c.short)}</option>`
+        `<option value="${c.id}"${own === c.id ? " selected" : ""}>${c.badge} · ${esc(c.short)}</option>`
       ).join("");
     };
     const invSortBySc = (a, b) => {
@@ -2211,16 +2211,18 @@
         const scoreChip = owned
           ? `<button type="button" class="inv-score" data-inv-score="${esc(i.product_id)}" aria-label="Expert score ${scoreText(owned.score_10)} out of 10 for ${esc(i.name || "")} — see where it comes from">${scoreText(owned.score_10)}</button>`
           : "";
-        const scSel = showSc
-          ? `<select class="inv-sc-select${effectiveRumSc(i) ? " is-set" : ""}" data-inv-sc="${esc(i.id)}" title="Smuggler’s Cove rum style" aria-label="Smuggler’s Cove style for ${esc(i.name || "rum")}">${scSelectOptions(i)}</select>`
+        // The rum's style sits on its own line under the name (badge + menu), so
+        // the name keeps the row's width instead of wrapping beside a menu.
+        const scLine = showSc
+          ? `<span class="inv-row-sc">${scBadgeHtml(effectiveRumSc(i), { small: true }) || `<span class="sc-badge is-none is-sm" aria-hidden="true">–</span>`}<select class="inv-sc-select${effectiveRumSc(i) ? " is-set" : ""}" data-inv-sc="${esc(i.id)}" aria-label="Smuggler’s Cove style for ${esc(i.name || "rum")}">${scSelectOptions(i)}</select></span>`
           : "";
-        return `<li class="inv-row">
-          <span class="inv-row-name">${label}</span>
-          ${scSel}
+        return `<li class="inv-row${scLine ? " has-sc" : ""}">
+          <span class="inv-row-name"><span class="inv-row-label">${label}</span></span>
           ${scoreChip}
           <span class="inv-status">${statusBtns}</span>
           ${restock}
           <button type="button" class="inv-remove" data-inv-remove="${i.id}" aria-label="Remove ${esc(label)}">×</button>
+          ${scLine}
         </li>`;
       }).join("");
       const heading = esc(invSection === "bar" ? invCap(cat) : cat);
@@ -2441,7 +2443,7 @@
   }
   const SC_FILTERS = [
     ["all", "All rums"],
-    ...SC_CATEGORIES.filter((c) => c.num != null).map((c) => [c.id, `${c.badge} ${c.short}`]),
+    ...SC_CATEGORIES.filter((c) => c.num != null).map((c) => [c.id, c.short]),
     ["specialty", "Specialty"]
   ];
   function scMatchesFilter(scId, filter) {
@@ -2449,11 +2451,106 @@
     if (filter === "specialty") return SC_UNNUMBERED_IDS.includes(scId);
     return scId === filter;
   }
-  function scBadgeHtml(scId, titleExtra) {
+  // A Smuggler's Cove style as a round badge: the number 1–8, or a two-letter
+  // code for the unnumbered styles. { small } for chips; { title } adds why.
+  function scBadgeHtml(scId, opts = {}) {
     const info = SC_BY_ID.get(scId);
     if (!info) return "";
-    const tip = titleExtra ? `${info.full} (${titleExtra})` : info.full;
-    return `<span class="sc-badge${info.num == null ? " is-spec" : ""}" title="${esc(tip)}" aria-label="${esc(info.full)}">${info.badge}</span>`;
+    const tip = `Smuggler’s Cove ${info.badge} · ${info.full}${opts.title ? ` (${opts.title})` : ""}`;
+    return `<span class="sc-badge${info.num == null ? " is-spec" : ""}${opts.small ? " is-sm" : ""}" title="${esc(tip)}" aria-label="${esc(tip)}">${info.badge}</span>`;
+  }
+  // ---- A rum ingredient's Smuggler's Cove style, shown in the recipe ----
+  // Worked out in order of certainty: a bottle from your own bar named in the
+  // line ("Smith & Cross"); a catalog bottle whose brand words all appear in it
+  // ("Coruba dark rum"); then the recipe's own words ("white rum" → 2). The
+  // catalog step runs in the background, once per line, and redraws when done.
+  const RUM_WORDS = /\b(rum|rhum|ron|cachaca|clairin|grogue|agricole)\b/;
+  const RUM_GENERIC = new Set(("rum rhum ron cachaca clairin grogue agricole white dark black blackstrap aged gold golden " +
+    "light silver blanco blanc plata platino amber anejo vieux vsop xo extra dry jamaican jamaica spanish french cuban " +
+    "puerto rican rico demerara guyana guyanese barbados martinique haitian haiti overproof navy strength proof spiced " +
+    "pineapple coconut banana flavored flavoured pot still column blended blend year old premium reserve reserva " +
+    "traditional style good quality your favorite favourite any cane juice unaged lightly heavy funky high ester esters " +
+    "and or of with the for oz ml cl dash dashes splash tsp tbsp float top optional preferably such as like e g eg").split(" "));
+  const rumScLookups = new Map();   // normalized line -> { id, why } | null, from the catalog
+  const rumScPending = new Set();
+  function rumStyleFromWords(n) {
+    const has = (re) => re.test(n);
+    const aged = /\b(aged|gold|golden|amber|anejo|vieux|vsop|xo|\d+ year)\b/;
+    const S = (id) => ({ id, why: "from the recipe’s wording" });
+    if (has(/\b(spiced|pineapple|coconut|banana|flavou?red)\b/)) return S("flavored");
+    if (has(/\b(cachaca|clairin|grogue)\b/)) return S("cane_other");
+    if (has(/\b(agricole|rhum)\b/) || (has(/\bfrench\b/) && has(/\brum\b/))) return S(has(aged) ? "8" : "7");
+    if (has(/\b(151|overproof|navy strength)\b/)) {
+      if (has(/\b(demerara|black|dark)\b/)) return S("6");
+      if (has(/\bjamaic/)) return S("pot_unaged");
+      return null;
+    }
+    if (has(/\b(black|dark|blackstrap)\b/)) return S("5");
+    if (has(/\bdemerara\b/)) return S("3");
+    if (has(/\bjamaic/)) return S(has(aged) ? "3" : "1");
+    if (has(/\b(spanish|cuban|puerto ric(o|an))\b/)) return S(has(aged) ? "4" : "column_lightly_aged");
+    if (has(/\b(white|light|silver|blanco|plata|platino)\b/)) return S("2");
+    if (has(aged)) return S("3");
+    return null;
+  }
+  function rumStyleFor(text) {
+    if (!barPrefs.smugglersCove || !text) return null;
+    const n = normName(text);
+    // 1. A rum from your own bar named in the line.
+    const own = inventory.find((i) => {
+      if (i.section !== "bar" || i.category !== "rum" || !i.name) return false;
+      const b = normName(i.name);
+      return b.length >= 4 && (" " + n + " ").includes(" " + b + " ");
+    });
+    const ownSc = own && effectiveRumSc(own);
+    if (ownSc) return { id: ownSc, why: `your ${own.name}` };
+    if (!RUM_WORDS.test(n)) return null;
+    // 2. The catalog, when the line names a brand.
+    const brand = n.split(" ").filter((w) => w.length >= 3 && !/^\d/.test(w) && !RUM_GENERIC.has(w));
+    if (brand.length) {
+      if (rumScLookups.has(n)) { const hit = rumScLookups.get(n); if (hit) return hit; }
+      else { lookupRumStyle(n, brand); return null; }   // drawn once the answer is in
+    }
+    // 3. The recipe's own words.
+    return rumStyleFromWords(n);
+  }
+  async function lookupRumStyle(n, brand) {
+    if (rumScPending.has(n) || !session || isOffline()) return;
+    rumScPending.add(n);
+    let found = null, settled = false;
+    try {
+      const { data, error } = await supabaseClient.rpc("spirit_candidates", { q: n, max_results: 5 });
+      if (!error) {
+        settled = true;
+        const best = (data || []).find((c) => c.category === "rum" &&
+          brand.every((w) => (" " + normName(c.canonical_name) + " ").includes(" " + w + " ")));
+        if (best) {
+          const meta = await btMetaFor([best.product_id]);
+          const sc = meta.get(best.product_id)?.rum_sc_category;
+          if (SC_BY_ID.has(sc)) found = { id: sc, why: best.canonical_name };
+        }
+      }
+    } catch { /* offline or refused: ask again next time */ }
+    rumScPending.delete(n);
+    if (!settled) return;
+    rumScLookups.set(n, found);
+    openItems.forEach((id) => { if (byId[id] && byId[id].section === "bar") rerenderRow(id); });
+    if (!cookPanel.hidden && cookItem && cookItem.section === "bar") renderCookIngredients();
+  }
+  // The badge and short name after a rum ingredient (nothing for anything else).
+  function ingRumStyleHtml(item) {
+    const st = rumStyleFor(item);
+    const info = st && SC_BY_ID.get(st.id);
+    if (!info) return "";
+    return `<span class="ing-sc">${scBadgeHtml(st.id, { small: true, title: st.why })}<span class="ing-sc-name">${esc(info.short)}</span></span>`;
+  }
+
+  // The style column in a bottle row, between the score and the name, so it can
+  // be read straight down a list. A rum with no style yet gets a dash.
+  function scColHtml(item, scId) {
+    if (!barPrefs.smugglersCove || item.category !== "rum") return "";
+    return `<span class="bt-sc-col">${SC_BY_ID.has(scId) ? scBadgeHtml(scId)
+      : `<span class="sc-badge is-none" title="No Smuggler’s Cove style yet" aria-label="No Smuggler’s Cove style yet">–</span>`}</span>`;
   }
   const pendingLookups = new Map();          // lookup id -> what was being looked up
   let btToken = 0;                           // bumped on close / new action: stale replies are ignored
@@ -2568,7 +2665,7 @@
       scFilterEl.hidden = !showSc;
       if (showSc) {
         scFilterEl.innerHTML = SC_FILTERS.map(([id, label]) =>
-          `<button type="button" class="bt-chip bt-sc-chip" data-bt-sc-filter="${id}" aria-pressed="${bottles.scFilter === id}">${esc(label)}</button>`
+          `<button type="button" class="bt-chip bt-sc-chip" data-bt-sc-filter="${id}" aria-pressed="${bottles.scFilter === id}">${scBadgeHtml(id, { small: true })}${esc(label)}</button>`
         ).join("");
       }
     }
@@ -2598,7 +2695,7 @@
       `<span class="bt-sc-cov-label">Smuggler’s Cove shelf · ${inStockNums.size}/8 in stock</span>` +
       `<div class="bt-sc-cov-pills">${numbered.map((c) => {
         const have = inStockNums.has(c.id);
-        return `<button type="button" class="bt-sc-cov-pill${have ? " is-have" : ""}${bottles.scFilter === c.id ? " is-active" : ""}" data-bt-cov="${c.id}" data-have="${have ? "1" : "0"}" title="${esc(c.badge + " " + c.full + (have ? " — in stock (tap to filter)" : " — missing (tap to browse Best rated)"))}">${c.badge} ${esc(c.short)}</button>`;
+        return `<button type="button" class="bt-sc-cov-pill${have ? " is-have" : ""}${bottles.scFilter === c.id ? " is-active" : ""}" data-bt-cov="${c.id}" data-have="${have ? "1" : "0"}" title="${esc(c.badge + " · " + c.full + (have ? " — in stock (tap to filter)" : " — missing (tap to browse Best rated)"))}">${scBadgeHtml(c.id, { small: true })}${esc(c.short)}</button>`;
       }).join("")}</div>`;
   }
   // Your bottles: the bar's bottles (not mixers), scored ones first and the
@@ -2634,12 +2731,12 @@
     const out = item.status === "out";
     const restock = out ? btRestockBtnHtml(item) : "";
     const scInfo = barPrefs.smugglersCove && item.category === "rum" && sc ? SC_BY_ID.get(sc) : null;
-    const scBadge = scInfo ? scBadgeHtml(sc) : "";
+    const scCol = scColHtml(item, sc);
     if (s) {
       const meta = [cat, scInfo ? scInfo.short : "", out ? "out" : reviewsWord(s.n_reviews)].filter(Boolean).join(" · ");
       return `<li class="bt-mine-li${out ? " is-out" : ""}"><button type="button" class="bt-row" data-bt-product="${esc(item.product_id)}">
-        <span class="bt-score" aria-hidden="true">${scoreText(s.score_10)}</span>
-        <span class="bt-row-main"><span class="bt-row-name">${scBadge}${esc(item.name)}</span><span class="bt-row-meta">${esc(meta)}</span></span>
+        <span class="bt-score" aria-hidden="true">${scoreText(s.score_10)}</span>${scCol}
+        <span class="bt-row-main"><span class="bt-row-name">${esc(item.name)}</span><span class="bt-row-meta">${esc(meta)}</span></span>
         <span class="sr-only">Score ${scoreText(s.score_10)} out of 10</span>
       </button>${restock}</li>`;
     }
@@ -2649,8 +2746,8 @@
     const meta = [cat, scInfo ? scInfo.short : "", out ? "out"
       : item.product_id ? "No scores yet" : "Not in the catalog yet — tap to look it up"].filter(Boolean).join(" · ");
     return `<li class="bt-mine-li${out ? " is-out" : ""}"><button type="button" class="bt-row" ${attr}>
-      <span class="bt-score is-none" aria-hidden="true">–</span>
-      <span class="bt-row-main"><span class="bt-row-name">${scBadge}${esc(item.name)}</span><span class="bt-row-meta">${esc(meta)}</span></span>
+      <span class="bt-score is-none" aria-hidden="true">–</span>${scCol}
+      <span class="bt-row-main"><span class="bt-row-name">${esc(item.name)}</span><span class="bt-row-meta">${esc(meta)}</span></span>
     </button>${restock}</li>`;
   }
   async function renderBottlesBest() {
@@ -2695,11 +2792,10 @@
   }
   function btRowHtml(r) {
     const scInfo = barPrefs.smugglersCove && r.category === "rum" && r.rum_sc_category ? SC_BY_ID.get(r.rum_sc_category) : null;
-    const scBadge = scInfo ? scBadgeHtml(r.rum_sc_category) : "";
     const meta = [invCap(r.category || "other"), scInfo ? scInfo.short : "", reviewsWord(r.n_reviews)].filter(Boolean).join(" · ");
     return `<li><button type="button" class="bt-row" data-bt-product="${esc(r.product_id)}">
-      <span class="bt-score" aria-hidden="true">${scoreText(r.score_10)}</span>
-      <span class="bt-row-main"><span class="bt-row-name">${scBadge}${esc(r.canonical_name)}</span><span class="bt-row-meta">${esc(meta)}</span></span>
+      <span class="bt-score" aria-hidden="true">${scoreText(r.score_10)}</span>${scColHtml(r, r.rum_sc_category)}
+      <span class="bt-row-main"><span class="bt-row-name">${esc(r.canonical_name)}</span><span class="bt-row-meta">${esc(meta)}</span></span>
       ${ownedProduct(r.product_id) ? `<span class="bt-own">In your bar</span>` : ""}
       <span class="sr-only">Score ${scoreText(r.score_10)} out of 10</span>
     </button></li>`;
@@ -2930,7 +3026,6 @@
     const scInfo = barPrefs.smugglersCove && prod.category === "rum" && prod.rum_sc_category ? SC_BY_ID.get(prod.rum_sc_category) : null;
     const facts = [
       invCap(prod.category && prod.category !== "other" ? prod.category : ""),
-      scInfo ? `SC ${scInfo.badge} ${scInfo.full}` : "",
       prod.producer,
       prod.age_years ? `${prod.age_years} years` : "", prod.abv ? `${Number(prod.abv).toString()}% ABV` : ""
     ].filter(Boolean).join(" · ");
@@ -2964,6 +3059,7 @@
       <div class="bt-result-head">
         <h3 class="bt-result-name">${esc(prod.canonical_name)}</h3>
         ${facts ? `<span class="bt-result-facts">${esc(facts)}</span>` : ""}
+        ${scInfo ? `<span class="bt-result-sc">${scBadgeHtml(prod.rum_sc_category)}<span><span class="bt-result-sc-k">Smuggler’s Cove</span> ${esc(scInfo.full)}</span></span>` : ""}
       </div>
       ${scoreBlock}
       ${communityLine}
@@ -3148,7 +3244,7 @@
       btAddCat.value = BAR_CATEGORIES.includes(category) ? category : "other";
       if (btAddSc) {
         btAddSc.innerHTML = `<option value="">Not specified</option>` + SC_CATEGORIES.map((c) =>
-          `<option value="${c.id}">${c.badge} ${esc(c.full)}</option>`
+          `<option value="${c.id}">${c.badge} · ${esc(c.full)}</option>`
         ).join("");
         btAddSc.value = SC_BY_ID.has(rumSc) ? rumSc : "";
       }
@@ -3778,7 +3874,8 @@
             <ul class="ing-list">
               ${run.items.map((ing) => {
                 const l = ingLine(ing, true, unitSystem, it.section === "bar");
-                return `<li><span class="ing-amt">${esc(l.amtStr)}</span><span>${esc(l.item)}</span></li>`;
+                const sc = it.section === "bar" ? ingRumStyleHtml(ing.item) : "";
+                return `<li><span class="ing-amt">${esc(l.amtStr)}</span><span>${esc(l.item)}${sc}</span></li>`;
               }).join("")}
             </ul>`).join("")}
           ${specRows ? `<div class="spec-table">${specRows}</div>` : ""}
@@ -7718,7 +7815,8 @@
             const l = ingLine(ing, true, unitSystem, cookItem.section === "bar");
             const key = normalizeItemName(ing.item);
             const checked = cookCheckedIngs.has(key);
-            return `<li class="ing-row${checked ? " is-checked" : ""}" data-ing="${esc(key)}"><span class="ing-amt">${esc(l.amtStr)}</span><span>${esc(l.item)}</span></li>`;
+            const sc = cookItem.section === "bar" ? ingRumStyleHtml(ing.item) : "";
+            return `<li class="ing-row${checked ? " is-checked" : ""}" data-ing="${esc(key)}"><span class="ing-amt">${esc(l.amtStr)}</span><span>${esc(l.item)}${sc}</span></li>`;
           }).join("")}
         </ul>`).join("")}`;
   }

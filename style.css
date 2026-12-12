@@ -2754,18 +2754,39 @@ body.section-cocktails .intro-bar { display: inline; }
   border-style: solid; border-color: var(--accent); background: var(--accent); color: #fff;
 }
 
+/* Smuggler's Cove style badge: a round, readable number (1–8), or a two-letter
+   code for the unnumbered styles. Plain digits in the display face: the circled
+   ①–⑧ characters fell back to a tiny font and couldn't be read. */
 .sc-badge {
-  display: inline-flex; align-items: center; justify-content: center;
-  margin-right: 6px; padding: 1px 6px; border-radius: 999px;
-  background: #F7ECE9; color: #8E3120;
-  font-family: var(--font-mono); font-size: 0.72rem; font-weight: 600; vertical-align: 1px;
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  min-width: 28px; height: 28px; padding: 0 6px; border-radius: 999px;
+  background: #F7ECE9; color: #8E3120; border: 1.5px solid #E2B9AD;
+  font-family: var(--font-display); font-size: 1rem; font-weight: 700; line-height: 1;
 }
-.sc-badge.is-spec { background: var(--chip); color: var(--ink); }
+.sc-badge.is-spec { font-family: var(--font-body); font-size: 0.72rem; letter-spacing: 0.02em; background: var(--chip); color: var(--ink); border-color: var(--line); }
+.sc-badge.is-none { background: transparent; color: var(--faint); border-style: dashed; border-color: var(--line); }
+.sc-badge.is-sm { min-width: 22px; height: 22px; padding: 0 5px; font-size: 0.84rem; border-width: 1px; }
+.sc-badge.is-sm.is-spec { font-size: 0.64rem; }
+/* In a bottle row: its own column between the score and the name. */
+.bt-sc-col { flex: none; display: flex; align-items: center; }
+/* On the score card: a line of its own under the bottle's name. */
+.bt-result-sc { display: inline-flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 0.92rem; color: var(--ink); }
+.bt-result-sc-k { font-weight: 600; }
+/* In filter chips and the shelf strip: badge, then the short name. */
+.bt-sc-chip, .bt-sc-cov-pill { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+/* After a rum in a recipe's ingredient list. */
+.ing-sc { display: inline-flex; align-items: center; gap: 5px; margin-left: 8px; vertical-align: 1px; white-space: nowrap; }
+.ing-sc-name { font-size: 0.78rem; font-weight: 600; color: #8E3120; }
+/* Bar & Pantry: the rum's style on a line under its name. */
+.inv-row-label { display: block; }
+.inv-row.has-sc { flex-wrap: wrap; row-gap: 6px; }
+.inv-row-sc { flex: 1 0 100%; display: flex; align-items: center; gap: 8px; }
+.inv-row-sc .inv-sc-select { flex: 0 1 auto; }
 
 .inv-sc-select {
-  flex: none; min-height: 32px; max-width: 118px; padding: 3px 6px;
+  min-width: 0; max-width: 100%; min-height: 32px; padding: 3px 8px;
   border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--faint);
-  font-family: var(--font-mono); font-size: 0.74rem; font-weight: 600; cursor: pointer;
+  font-family: var(--font-body); font-size: 0.82rem; font-weight: 600; cursor: pointer;
 }
 .inv-sc-select.is-set { background: #F7ECE9; border-color: #E9C9C0; color: #8E3120; }
 

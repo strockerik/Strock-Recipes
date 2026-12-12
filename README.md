@@ -1515,7 +1515,16 @@ labels). The choice is stored in `profiles.bar_prefs`.
   Rum gets a style filter and a "Smuggler's Cove shelf" coverage strip; Bar &
   Pantry gets a style menu per rum, whose first option is the catalog's style
   (pick it to drop your own). Bottle lookups fill in a rum's style only when the
-  catalog has none.
+  catalog has none. A style shows as a round number badge (1–8, or a two-letter
+  code for the unnumbered styles): its own column in bottle rows, its own line
+  on the score card, a line under the bottle in Bar & Pantry (v2.4.2).
+- **Rum styles in recipes** (v2.4.2): with Smuggler's Cove on, each rum in a
+  cocktail's ingredients (and Cook mode) shows its style. It comes from, in
+  order: a bottle in your bar named in the line ("Smith & Cross"); a catalog
+  bottle whose brand words all appear in it ("Coruba dark rum"), looked up once
+  per line in the background; or the recipe's own words ("white rum" → 2,
+  "aged rhum agricole" → 8, "Jamaican dark rum" → 5). The badge's tooltip says
+  which. A line naming no brand and no style ("rum") gets none.
 
 **Deploy order:** run `supabase/sql/bar-codex-sc.sql` first, then deploy
 `extract-recipe`, `generate-recipe`, `recipe-coach` and `research-bottle`, then
