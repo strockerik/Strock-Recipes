@@ -237,7 +237,7 @@ async function run(){try{
   if(ver){
     A("version reads v"+APP_VERSION+" (app.js APP_VERSION)", ver.querySelector(".app-version-num").textContent==="v"+APP_VERSION && ver.title.indexOf("version "+APP_VERSION)>=0,
       ver.querySelector(".app-version-num").textContent+" / "+ver.title);
-    A("version is discreet (<=12px text)", parseFloat(getComputedStyle(ver).fontSize)<=12, getComputedStyle(ver).fontSize);
+    A("version is discreet (13px text, the app's smallest size)", parseFloat(getComputedStyle(ver).fontSize)<=13, getComputedStyle(ver).fontSize);
   }
   verChecks("list page");
   show("#grocery-panel"); await delay(70); ov("grocery");

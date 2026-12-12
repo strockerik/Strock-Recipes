@@ -2317,6 +2317,17 @@ create index if not exists recipes_user_name on public.recipes (user_id, name);
 
 ## UI conventions worth not undoing
 
+- **Nothing smaller than 13px** (v2.5.0). The one exception is the 12px captions
+  under the four header buttons, which sit side by side on a phone. Small,
+  tracked monospace labels were hard to read in a dim kitchen or bar.
+- **Taps of 40px or more**: In/Out, tag and Codex chips, rum-style chips, the
+  units toggle. Row × buttons keep their light look with an invisible 44px
+  tap area.
+- **The + button steps aside while a recipe is open**, so it never covers the
+  ingredients or method (`syncAddFab`).
+- **Header icons are drawn line icons**, not emoji, so they look the same on
+  every phone.
+
 These came out of the UX review of 2026-10-20 and are load-bearing in more than
 one place. `testing-skills/ux_review_smoke_test.py` guards all of them.
 

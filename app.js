@@ -6,7 +6,7 @@
   // release ships (minor for features and fixes, e.g. 1.1; major for a big
   // change). It is a label for people, separate from the service worker's
   // cache VERSION in sw.js, which only needs bumping to retire old caches.
-  const APP_VERSION = "2.4.2";
+  const APP_VERSION = "2.5.0";
 
   // ---------- State ----------
   let section = "recipes"; // "recipes" | "cocktails"
@@ -3470,7 +3470,9 @@
     codexBarEl.hidden = false;
     codexBarEl.innerHTML =
       `<button type="button" class="codex-chip${!activeCodex ? " is-on" : ""}" data-codex-filter="" aria-pressed="${!activeCodex}">All <span class="codex-cnt">${base.length}</span></button>` +
-      CODEX_FAMILIES.map((f) => chip(f.id, f.label, counts[f.id] || 0, f.formula)).join("") +
+      // Only families with cocktails in them: an "Old-Fashioned 0" chip is a dead end.
+      CODEX_FAMILIES.filter((f) => counts[f.id] || activeCodex === f.id)
+        .map((f) => chip(f.id, f.label, counts[f.id] || 0, f.formula)).join("") +
       (noneCount ? chip("__none__", "Unclassified", noneCount, "Cocktails without a Codex family yet") : "") +
       (myUnclassified ? `<button type="button" class="codex-classify-btn" id="codex-classify-all" ${codexClassifyBusy ? "disabled" : ""}>${codexClassifyBusy ? "Classifying…" : `✨ Classify ${myUnclassified}`}</button>` : "");
   }
@@ -3721,6 +3723,11 @@
     if (el.matches(".unit-toggle-btn")) return `.unit-toggle-btn[data-unit="${el.dataset.unit}"]`;
     return null;
   }
+  function syncAddFab() {
+    // What's on screen, not openItems: that also remembers recipes open in a
+    // view you've since left (Shared, a filter), which would keep the + away.
+    addFab.classList.toggle("is-tucked", !!listEl.querySelector(".item.is-open"));
+  }
   function rerenderRow(id) {
     const li = listEl.querySelector(`.item[data-id="${CSS.escape(id)}"]`);
     const it = byId[id];
@@ -3728,6 +3735,7 @@
     const active = document.activeElement;
     const focusSel = active && li.contains(active) ? rowFocusSelector(active) : null;
     li.outerHTML = itemHtml(it);
+    syncAddFab();
     if (focusSel) {
       const next = listEl.querySelector(`.item[data-id="${CSS.escape(id)}"] ${focusSel}`);
       if (next) next.focus({ preventScroll: true });
@@ -3803,6 +3811,7 @@
     } else {
       listEl.innerHTML = items.map(itemHtml).join("");
     }
+    syncAddFab();
     renderStagedCount();
   }
 

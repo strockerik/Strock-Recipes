@@ -161,8 +161,8 @@ button:focus-visible, input:focus-visible {
   align-items: center;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 8px 10px;
-  padding-bottom: 13px;          /* room for the captions under the round buttons */
+  gap: 8px 16px;
+  padding-bottom: 19px;          /* room for the captions under the round buttons */
 }
 /* A word under each header button — List, Pantry, Guide, You — because the
    glyphs alone (📦 especially) didn't say what they open, and a title tooltip
@@ -175,7 +175,7 @@ button:focus-visible, input:focus-visible {
   top: calc(100% + 3px);
   left: 50%;
   transform: translateX(-50%);
-  font: 600 0.6rem/1 var(--font-body);
+  font: 600 0.75rem/1 var(--font-body);   /* 12px: the one label under 13px; four sit side by side on a phone */
   letter-spacing: 0.02em;
   color: var(--faint);
   white-space: nowrap;
@@ -183,7 +183,7 @@ button:focus-visible, input:focus-visible {
 }
 .account-email {
   font-family: var(--font-mono);
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   color: var(--faint);
   max-width: 160px;
   overflow: hidden;
@@ -251,7 +251,7 @@ button:focus-visible, input:focus-visible {
   border: 0;
   background: none;
   color: var(--faint);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   padding: 6px 8px;
 }
@@ -357,7 +357,7 @@ button:focus-visible, input:focus-visible {
 .filter-group-label {
   display: block;
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--faint);
@@ -371,12 +371,13 @@ button:focus-visible, input:focus-visible {
 }
 .tag-chip {
   font-family: var(--font-mono);
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   border: 1px solid var(--line);
   background: var(--chip);
   color: var(--ink);
   border-radius: 999px;
-  padding: 4px 12px;
+  min-height: 40px;
+  padding: 4px 13px;
   transition: background 0.12s, border-color 0.12s;
 }
 .tag-chip:hover { border-color: var(--accent); }
@@ -399,7 +400,7 @@ button:focus-visible, input:focus-visible {
 .result-count {
   margin: 18px 0 8px;
   font-family: var(--font-mono);
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   color: var(--faint);
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -514,7 +515,7 @@ body.section-cocktails .intro-bar { display: inline; }
    wider than the fallback did, leaving the recipe name just over half the row.
    A tighter pill gives the name back its room; the 40px tap height stays. */
 @media (max-width: 374px) {
-  .list-btn { padding: 0 9px; font-size: 0.8rem; }
+  .list-btn { padding: 0 9px; font-size: 0.8125rem; }
 }
 
 .item-head {
@@ -543,7 +544,7 @@ body.section-cocktails .intro-bar { display: inline; }
   margin-top: 1px;
 }
 .item-owner {
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   color: var(--faint);
   font-family: var(--font-mono);
   display: block;
@@ -552,7 +553,7 @@ body.section-cocktails .intro-bar { display: inline; }
 .item-tags { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 5px; }
 .mini-tag {
   font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-size: 0.8125rem;
   color: var(--faint);
   background: var(--chip);
   border-radius: 999px;
@@ -610,7 +611,7 @@ body.section-cocktails .intro-bar { display: inline; }
 }
 .detail-serv-mult {
   font-family: var(--font-mono);
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   color: var(--accent);
 }
 .detail-grid { display: grid; grid-template-columns: 1fr 1.4fr; gap: 24px; }
@@ -618,7 +619,7 @@ body.section-cocktails .intro-bar { display: inline; }
 
 .detail-h {
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--accent);
@@ -642,10 +643,11 @@ body.section-cocktails .intro-bar { display: inline; }
 }
 .unit-toggle-btn {
   font-family: var(--font-mono);
-  font-size: 0.64rem;
+  font-size: 0.8125rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  padding: 3px 8px;
+  min-height: 36px;
+  padding: 4px 10px;
   border: 0;
   background: transparent;
   color: var(--faint);
@@ -680,7 +682,7 @@ body.section-cocktails .intro-bar { display: inline; }
    ingredients or method. Second+ headings get a little breathing room above. */
 .sub-group {
   font-family: var(--font-mono);
-  font-size: 0.7rem;
+  font-size: 0.8125rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--ink);
@@ -878,7 +880,7 @@ body.section-cocktails .intro-bar { display: inline; }
 }
 .g-recipe-serv {
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--faint);
   margin: 0 0 6px;
 }
@@ -937,7 +939,7 @@ body.section-cocktails .intro-bar { display: inline; }
 .g-manual-remove:hover { color: var(--accent); }
 .g-combined li.g-category {
   min-height: 0;
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -973,7 +975,7 @@ body.section-cocktails .intro-bar { display: inline; }
 .g-by-recipe summary,
 .g-pantry summary {
   font-family: var(--font-mono);
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   color: var(--faint);
   cursor: pointer;
   margin-bottom: 10px;
@@ -987,7 +989,7 @@ body.section-cocktails .intro-bar { display: inline; }
 .g-pantry-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 0; }
 .g-pantry-row > span { color: var(--faint); min-width: 0; }
 /* "for Fajitas and Tacos" — only on lines two or more recipes share. */
-.g-item-recipes { color: var(--faint); font-size: 0.78rem; }
+.g-item-recipes { color: var(--faint); font-size: 0.8125rem; }
 
 .grocery-actions {
   display: flex;
@@ -995,7 +997,7 @@ body.section-cocktails .intro-bar { display: inline; }
   gap: 10px;
   margin-top: 16px;
 }
-.keep-hint { font-size: 0.8rem; color: var(--faint); margin-top: 12px; }
+.keep-hint { font-size: 0.8125rem; color: var(--faint); margin-top: 12px; }
 
 /* Two primary destinations + a quiet "other ways to export" disclosure. */
 .grocery-actions-primary { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -1003,7 +1005,7 @@ body.section-cocktails .intro-bar { display: inline; }
 .export-more { margin-top: 10px; }
 .export-more-btn { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; color: var(--faint); font-size: 0.88rem; font-weight: 500; padding: 6px 2px; cursor: pointer; }
 .export-more-btn:hover { color: var(--ink); }
-.export-more-caret { font-size: 0.7rem; transition: transform 0.15s ease; }
+.export-more-caret { font-size: 0.8125rem; transition: transform 0.15s ease; }
 .export-more-btn[aria-expanded="true"] .export-more-caret { transform: rotate(180deg); }
 .export-more-panel { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 8px; }
 
@@ -1033,7 +1035,7 @@ body.section-cocktails .intro-bar { display: inline; }
 }
 
 .g-reorder { margin-top: 14px; }
-.g-reorder summary { cursor: pointer; font-family: var(--font-mono); font-size: 0.78rem; color: var(--faint); }
+.g-reorder summary { cursor: pointer; font-family: var(--font-mono); font-size: 0.8125rem; color: var(--faint); }
 .g-reorder-list { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .g-reorder-row {
   display: flex; align-items: center; justify-content: space-between;
@@ -1042,7 +1044,7 @@ body.section-cocktails .intro-bar { display: inline; }
 .g-reorder-btns { display: flex; gap: 4px; }
 .g-reorder-btns button {
   border: 1px solid var(--line); background: #fff; border-radius: 6px;
-  width: 26px; height: 26px; line-height: 1; cursor: pointer; color: var(--ink); font-size: 0.75rem;
+  width: 26px; height: 26px; line-height: 1; cursor: pointer; color: var(--ink); font-size: 0.8125rem;
 }
 .g-reorder-btns button:disabled { opacity: 0.35; cursor: default; }
 
@@ -1083,13 +1085,13 @@ body.section-cocktails .intro-bar { display: inline; }
 .mp-day-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
 .mp-day-wd { font-weight: 600; }
 .mp-day-md { font-size: 0.82rem; color: var(--faint); }
-.mp-purchased { margin-left: auto; font-family: var(--font-mono); font-size: 0.7rem; color: var(--accent); }
+.mp-purchased { margin-left: auto; font-family: var(--font-mono); font-size: 0.8125rem; color: var(--accent); }
 .mp-slot { display: flex; gap: 10px; padding: 4px 0; align-items: flex-start; }
 .mp-slot + .mp-slot { border-top: 1px dotted var(--line); }
 .mp-slot-label {
   flex: 0 0 78px;
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--faint);
@@ -1117,7 +1119,7 @@ body.section-cocktails .intro-bar { display: inline; }
   border-radius: 50%;
   width: 18px; height: 18px;
   line-height: 1;
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   cursor: pointer;
 }
 .mp-slot-add {
@@ -1135,7 +1137,7 @@ body.section-cocktails .intro-bar { display: inline; }
 .mp-view-toggle { display: flex; gap: 6px; }
 .mp-view-btn {
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   border: 1px solid var(--line);
@@ -1169,7 +1171,7 @@ body.section-cocktails .intro-bar { display: inline; }
 .ps-recipe-btn.is-planned:hover { opacity: 0.85; }
 .ps-recipe-planned-tag {
   display: block;
-  font-size: 0.68rem;
+  font-size: 0.8125rem;
   font-family: var(--font-mono);
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -1203,7 +1205,7 @@ body.section-cocktails .intro-bar { display: inline; }
   display: flex; flex-direction: column; gap: 8px;
 }
 .tonight-kicker {
-  margin: 0; font-family: var(--font-mono); font-size: 0.75rem;
+  margin: 0; font-family: var(--font-mono); font-size: 0.8125rem;
   letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent);
 }
 .tonight-name { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 1.45rem; line-height: 1.15; }
@@ -1246,7 +1248,7 @@ body.section-cocktails .intro-bar { display: inline; }
   align-items: center;
 }
 .rf-section legend {
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--faint);
   padding: 0 4px;
@@ -1267,7 +1269,7 @@ body.section-cocktails .intro-bar { display: inline; }
 }
 .tag-picker-label {
   width: 100%;
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--faint);
   text-transform: uppercase;
@@ -1283,7 +1285,7 @@ body.section-cocktails .intro-bar { display: inline; }
 .tag-pick span {
   display: inline-block;
   font-family: var(--font-mono);
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   font-weight: 400;
   border: 1px solid var(--line);
   background: var(--chip);
@@ -1354,7 +1356,7 @@ body.section-cocktails .intro-bar { display: inline; }
   width: 32px;
   line-height: 1;
   padding: 3px 0;
-  font-size: 0.7rem;
+  font-size: 0.8125rem;
   color: var(--faint);
   cursor: pointer;
 }
@@ -1399,7 +1401,7 @@ body.section-cocktails .intro-bar { display: inline; }
   margin-top: 24px;
   padding-top: 16px;
   padding-bottom: calc(24px + env(safe-area-inset-bottom));
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   color: var(--faint);
 }
 /* Release number: a small, quiet pill under the footer note. */
@@ -1407,7 +1409,7 @@ body.section-cocktails .intro-bar { display: inline; }
   display: inline-flex; align-items: center; gap: 5px;
   margin: 10px 0 0; padding: 2px 9px 2px 7px;
   border: 1px solid var(--line); border-radius: 999px;
-  font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.04em;
+  font-family: var(--font-mono); font-size: 0.8125rem; letter-spacing: 0.04em;
   color: var(--faint); cursor: default;
 }
 .app-version[hidden] { display: none; }
@@ -1498,13 +1500,13 @@ body.section-cocktails .intro-bar { display: inline; }
    wraps to its own full-width line below the main label. */
 .ai-option-sub {
   flex-basis: 100%;
-  font-size: 0.76rem;
+  font-size: 0.8125rem;
   font-weight: 400;
   color: var(--faint);
   margin-top: 1px;
 }
 .ai-import-tip {
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   color: var(--faint);
   margin: 4px 0 0;
 }
@@ -1647,7 +1649,7 @@ body.section-cocktails .intro-bar { display: inline; }
 .pair-stock-tag {
   align-self: flex-start;
   font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-size: 0.8125rem;
   color: var(--faint);
   background: var(--chip);
   border-radius: 999px;
@@ -1699,7 +1701,7 @@ body.section-cocktails .intro-bar { display: inline; }
 .guide-content { padding: 2px 2px 6px; }
 .guide-hero { border-bottom: 1px solid var(--line); padding-bottom: 22px; margin-bottom: 26px; }
 .guide-eyebrow {
-  font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.16em;
+  font-family: var(--font-mono); font-size: 13px; letter-spacing: 0.16em;
   text-transform: uppercase; color: var(--faint); margin: 0 0 10px;
 }
 .guide-h1 {
@@ -1711,7 +1713,7 @@ body.section-cocktails .intro-bar { display: inline; }
 
 .guide-feature { border-bottom: 1px solid var(--line); padding-bottom: 24px; margin-bottom: 24px; }
 .guide-kicker {
-  font-family: var(--font-mono); font-size: 11px; font-weight: 500; letter-spacing: 0.14em;
+  font-family: var(--font-mono); font-size: 13px; font-weight: 500; letter-spacing: 0.14em;
   text-transform: uppercase; color: var(--accent); margin: 0 0 8px;
   display: flex; align-items: center; gap: 10px;
 }
@@ -1739,7 +1741,7 @@ body.section-cocktails .intro-bar { display: inline; }
 .guide-band { padding-top: 2px; }
 .guide-way { margin-top: 18px; }
 .guide-tag {
-  font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.06em;
+  font-family: var(--font-mono); font-size: 13px; letter-spacing: 0.06em;
   text-transform: uppercase; color: var(--faint); font-weight: 400;
 }
 .guide-steps { counter-reset: step; list-style: none; margin: 12px 0 0; padding: 0; }
@@ -1750,7 +1752,7 @@ body.section-cocktails .intro-bar { display: inline; }
 .guide-steps li::before {
   counter-increment: step; content: counter(step);
   position: absolute; left: 0; top: 0; width: 23px; height: 23px; border-radius: 50%;
-  background: var(--accent); color: #fff; font-family: var(--font-mono); font-size: 12px;
+  background: var(--accent); color: #fff; font-family: var(--font-mono); font-size: 13px;
   display: flex; align-items: center; justify-content: center;
 }
 .guide-closer { border-top: 1px solid var(--line); margin-top: 26px; padding-top: 20px; }
@@ -1761,7 +1763,7 @@ body.section-cocktails .intro-bar { display: inline; }
 .rf-section-move button {
   border: 1px solid var(--line); background: var(--card);
   border-radius: 6px; width: 32px; line-height: 1; padding: 3px 0;
-  font-size: 0.7rem; color: var(--faint); cursor: pointer;
+  font-size: 0.8125rem; color: var(--faint); cursor: pointer;
 }
 .rf-section-move button:hover { border-color: var(--accent); color: var(--accent); }
 #rf-method.reordering .rf-section-row,
@@ -1860,7 +1862,7 @@ body.section-cocktails .intro-bar { display: inline; }
 }
 .cook-step-num {
   font-family: var(--font-mono);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--accent);
@@ -1942,7 +1944,7 @@ body.section-cocktails .intro-bar { display: inline; }
 .cook-panel.cook-timer-flash { animation: cookTimerFlash 0.9s ease-out; }
 .cook-tap-hint {
   margin: 28px 0 0;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   color: var(--faint);
   opacity: 0.7;
 }
@@ -1956,7 +1958,7 @@ body.section-cocktails .intro-bar { display: inline; }
 }
 .cook-ing-note {
   font-family: var(--font-mono);
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   color: var(--faint);
   margin: 0 0 8px;
 }
@@ -2036,7 +2038,7 @@ body.section-cocktails .intro-bar { display: inline; }
   border-radius: 999px;
   padding: 5px 14px;
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: 0.8125rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   cursor: pointer;
@@ -2060,15 +2062,16 @@ body.section-cocktails .intro-bar { display: inline; }
   transition: .15s;
 }
 .icon-btn:hover { border-color: var(--accent); color: var(--accent); }
+.icon-svg { display: block; }
 
 /* Count on the header cart, so the grocery list has a visible state even when
    the bottom bar isn't there (a list built only from pantry restocks). */
 .icon-btn-badge {
-  position: absolute; top: -3px; right: -3px;
-  min-width: 18px; height: 18px; padding: 0 4px; box-sizing: border-box;
+  position: absolute; top: -6px; right: -6px;
+  min-width: 22px; height: 22px; padding: 0 5px; box-sizing: border-box;
   border-radius: 999px; border: 1.5px solid var(--paper);
   background: var(--accent); color: #fff;
-  font-family: var(--font-mono); font-size: 0.62rem; font-weight: 500;
+  font-family: var(--font-mono); font-size: 0.8125rem; font-weight: 500;
   display: inline-flex; align-items: center; justify-content: center;
 }
 
@@ -2090,7 +2093,7 @@ body.section-cocktails .intro-bar { display: inline; }
 }
 .mode-tab.is-active { color: var(--ink); border-bottom-color: var(--accent); }
 .mode-tab-badge {
-  font-family: var(--font-mono); font-size: .68rem; font-weight: 500;
+  font-family: var(--font-mono); font-size: 0.8125rem; font-weight: 500;
   background: var(--accent); color: #fff; border-radius: 999px; padding: 2px 8px;
 }
 
@@ -2160,7 +2163,7 @@ body.section-cocktails .intro-bar { display: inline; }
 
 /* ＋ Add split button */
 .add-wrap { display: inline-block; }
-.caret { font-size: .7rem; opacity: .85; }
+.caret { font-size: 0.8125rem; opacity: .85; }
 
 /* Add menu — position:fixed; coordinates set by JS on open */
 .add-menu {
@@ -2177,7 +2180,7 @@ body.section-cocktails .intro-bar { display: inline; }
 }
 .add-menu button:hover { background: var(--accent-soft); }
 .am-ico { font-size: 1.05rem; width: 22px; text-align: center; }
-.add-menu small { display: block; font-size: .76rem; color: var(--faint); font-weight: 400; margin-top: 1px; }
+.add-menu small { display: block; font-size: 0.8125rem; color: var(--faint); font-weight: 400; margin-top: 1px; }
 
 /* Meal plan inline view */
 .meal-plan-view { margin-top: 18px; display: flex; flex-direction: column; gap: 22px; }
@@ -2192,6 +2195,10 @@ body.section-cocktails .intro-bar { display: inline; }
   box-shadow: 0 10px 24px rgba(0,0,0,.26);
   display: flex; align-items: center; justify-content: center;
 }
+/* While a recipe is open, the + steps aside so it never covers what you're reading. */
+.add-fab { transition: transform .2s ease, opacity .2s ease; }
+.add-fab.is-tucked { transform: translateY(calc(100% + 28px)); opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .add-fab { transition: none; } }
 
 /* ---------- Mobile (≤560px) ---------- */
 @media (max-width: 560px) {
@@ -2209,7 +2216,7 @@ body.section-cocktails .intro-bar { display: inline; }
      Tighter gap, slightly smaller title, and the title truncates as a last
      resort rather than pushing the icons onto a row of their own. */
   .header-row { gap: 8px; }
-  .account-area { gap: 6px; }
+  .account-area { gap: 6px 10px; }
   .icon-btn, .avatar-btn { width: 34px; height: 34px; }
   .site-title {
     font-size: 1.2rem;
@@ -2250,8 +2257,8 @@ body.section-cocktails .intro-bar { display: inline; }
 .diet-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .diet-chip { text-transform: capitalize; cursor: pointer; }
 .diet-field { display: flex; flex-direction: column; gap: 6px; font-size: 0.88rem; color: var(--ink); }
-.diet-hard { color: var(--campari, #B5402A); font-size: 0.8rem; }
-.diet-soft { color: var(--faint); font-size: 0.8rem; }
+.diet-hard { color: var(--campari, #B5402A); font-size: 0.8125rem; }
+.diet-soft { color: var(--faint); font-size: 0.8125rem; }
 .diet-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .diet-tags:empty { display: none; }
 
@@ -2272,20 +2279,20 @@ body.section-cocktails .intro-bar { display: inline; }
   border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); cursor: pointer; }
 .kroger-store-opt:hover { border-color: var(--accent); }
 .kroger-store-name { font-weight: 600; font-size: 0.9rem; }
-.kroger-store-addr { font-size: 0.8rem; color: var(--faint); }
+.kroger-store-addr { font-size: 0.8125rem; color: var(--faint); }
 .kroger-review-list { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
 .kroger-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px;
   border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
 .kroger-row.is-unmatched { border-style: dashed; }
 .kroger-row-main { display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto; min-width: 0; }
 .kroger-row-item { font-weight: 600; font-size: 0.9rem; }
-.kroger-row-recipes { font-size: 0.75rem; color: var(--faint); font-style: italic; }
-.kroger-row-match { font-size: 0.8rem; color: var(--faint); }
-.kroger-section { font-family: var(--font-mono); font-size: 0.72rem; text-transform: uppercase;
+.kroger-row-recipes { font-size: 0.8125rem; color: var(--faint); font-style: italic; }
+.kroger-row-match { font-size: 0.8125rem; color: var(--faint); }
+.kroger-section { font-family: var(--font-mono); font-size: 0.8125rem; text-transform: uppercase;
   letter-spacing: 0.04em; color: var(--faint); margin: 12px 2px 2px; }
 .kroger-section:first-child { margin-top: 2px; }
 .kroger-row .ghost-btn { flex: 0 0 auto; }
-.kroger-row-tag { flex: 0 0 auto; font-family: var(--font-mono); font-size: 0.7rem;
+.kroger-row-tag { flex: 0 0 auto; font-family: var(--font-mono); font-size: 0.8125rem;
   color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 3px 9px; white-space: nowrap; }
 .kroger-row.is-excluded { opacity: 0.6; border-style: dashed; }
 .kroger-row-x { flex: 0 0 auto; border: 0; background: transparent; color: var(--faint);
@@ -2327,7 +2334,7 @@ body.section-cocktails .intro-bar { display: inline; }
 .kroger-review-actions { margin-top: 14px; }
 .diet-tag {
   display: inline-flex; align-items: center; gap: 4px;
-  font-family: var(--font-mono); font-size: 0.78rem; color: var(--ink);
+  font-family: var(--font-mono); font-size: 0.8125rem; color: var(--ink);
   background: var(--chip); border-radius: 999px; padding: 3px 6px 3px 10px;
 }
 .diet-tag-x { border: 0; background: none; color: var(--faint); font-size: 1rem; line-height: 1; padding: 0 2px; cursor: pointer; }
@@ -2362,10 +2369,10 @@ body.section-cocktails .intro-bar { display: inline; }
 .inv-cat {
   display: flex; align-items: center; gap: 8px; width: 100%;
   margin: 0 0 6px; padding: 4px 0; border: 0; background: none; cursor: pointer;
-  font-family: var(--font-mono); font-size: 0.72rem; font-weight: 600;
+  font-family: var(--font-mono); font-size: 0.8125rem; font-weight: 600;
   text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent);
 }
-.inv-cat-caret { font-size: 0.7rem; transition: transform 0.15s; transform: rotate(90deg); }
+.inv-cat-caret { font-size: 0.8125rem; transition: transform 0.15s; transform: rotate(90deg); }
 .inv-group.is-collapsed .inv-cat-caret { transform: rotate(0deg); }
 .inv-cat-count {
   margin-left: auto; font-weight: 500; color: var(--faint);
@@ -2379,7 +2386,8 @@ body.section-cocktails .intro-bar { display: inline; }
 .inv-status { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
 .inv-status-btn {
   border: 0; background: transparent; color: var(--faint);
-  font-family: var(--font-mono); font-size: 0.72rem; padding: 4px 9px; cursor: pointer;
+  font-family: var(--font-mono); font-size: 0.8125rem; min-height: 40px; padding: 0 13px; cursor: pointer;
+  touch-action: manipulation;
 }
 .inv-status-btn + .inv-status-btn { border-left: 1px solid var(--line); }
 /* Status colors are semantic (in stock / out) and fixed, so they stay readable
@@ -2426,7 +2434,7 @@ body.section-cocktails .intro-bar { display: inline; }
 .gen-opts { display: flex; flex-direction: column; gap: 12px; margin: 18px 0; }
 .gen-opt { display: flex; flex-direction: column; gap: 6px; }
 .gen-opt-label {
-  font-family: var(--font-mono); font-size: 0.72rem; text-transform: uppercase;
+  font-family: var(--font-mono); font-size: 0.8125rem; text-transform: uppercase;
   letter-spacing: 0.06em; color: var(--faint);
 }
 .gen-chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -2460,7 +2468,7 @@ body.section-cocktails .intro-bar { display: inline; }
   border-top: 1px solid var(--line); padding-top: 4px; margin-top: 4px;
 }
 .gen-settings-summary { font-size: 0.88rem; color: #4A443C; min-width: 0; }
-.gen-tip { margin: 10px 0 0; font-size: 0.8rem; color: var(--faint); text-align: center; }
+.gen-tip { margin: 10px 0 0; font-size: 0.8125rem; color: var(--faint); text-align: center; }
 
 /* Describe-a-recipe textarea */
 .prompt-input { width: 100%; resize: vertical; margin-bottom: 12px; font-family: var(--font-body); }
@@ -2471,7 +2479,7 @@ body.section-cocktails .intro-bar { display: inline; }
   background: var(--accent-soft); border: 1px solid var(--line);
   display: flex; flex-direction: column; gap: 4px; font-size: 0.88rem;
 }
-.rf-inv-lead { margin: 0; font-size: 0.72rem; font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--faint); }
+.rf-inv-lead { margin: 0; font-size: 0.8125rem; font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--faint); }
 .rf-inv-part { color: var(--ink); }
 
 /* ---------- Bottles (Bar tab → Bottles, and the lookup sheet) ---------- */
@@ -2502,11 +2510,11 @@ body.section-cocktails .intro-bar { display: inline; }
 .bt-search button { min-height: 44px; }
 .bt-best-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; margin-top: 2px; }
 .bt-best-title, .bt-sub {
-  margin: 0; font-family: var(--font-mono); font-size: 0.72rem; font-weight: 600;
+  margin: 0; font-family: var(--font-mono); font-size: 0.8125rem; font-weight: 600;
   letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent);
 }
 .bt-sub { margin: 6px 0 2px; }
-.bt-total { font-size: 0.8rem; color: var(--faint); }
+.bt-total { font-size: 0.8125rem; color: var(--faint); }
 /* One row that scrolls sideways, not two rows of chips. */
 .bt-filter {
   display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto;
@@ -2538,13 +2546,13 @@ body.section-cocktails .intro-bar { display: inline; }
 .bt-score.is-none { color: var(--faint); background: var(--chip); }
 .bt-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .bt-row-name { font-size: 0.95rem; font-weight: 600; overflow-wrap: anywhere; }
-.bt-row-meta { font-size: 0.8rem; color: var(--faint); }
+.bt-row-meta { font-size: 0.8125rem; color: var(--faint); }
 .bt-own {
-  flex: none; font-family: var(--font-mono); font-size: 0.7rem; color: #2F5A2C;
+  flex: none; font-family: var(--font-mono); font-size: 0.8125rem; color: #2F5A2C;
   background: #EDF3EC; border-radius: 999px; padding: 2px 8px;
 }
 .bt-empty { color: var(--faint); font-size: 0.9rem; padding: 14px 0; }
-.bt-foot, .bt-note { margin: 0; font-size: 0.8rem; color: var(--faint); line-height: 1.5; }
+.bt-foot, .bt-note { margin: 0; font-size: 0.8125rem; color: var(--faint); line-height: 1.5; }
 .bt-center { text-align: center; }
 
 .bottle-body { display: flex; flex-direction: column; gap: 14px; }
@@ -2575,7 +2583,7 @@ body.section-cocktails .intro-bar { display: inline; }
   background: var(--paper-soft); border-radius: 12px; padding: 12px 14px;
 }
 .bt-kicker {
-  font-family: var(--font-mono); font-size: 0.7rem; font-weight: 600; letter-spacing: 0.06em;
+  font-family: var(--font-mono); font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.06em;
   text-transform: uppercase; color: var(--faint);
 }
 .bt-label-name { font-size: 1rem; font-weight: 700; }
@@ -2600,7 +2608,7 @@ body.section-cocktails .intro-bar { display: inline; }
 .bt-score-side { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1 1 160px; }
 .bt-score-why { font-size: 0.88rem; color: var(--ink); line-height: 1.45; }
 .bt-conf {
-  align-self: flex-start; font-family: var(--font-mono); font-size: 0.7rem; font-weight: 600;
+  align-self: flex-start; font-family: var(--font-mono); font-size: 0.8125rem; font-weight: 600;
   letter-spacing: 0.04em; text-transform: uppercase; border-radius: 999px; padding: 3px 9px;
 }
 /* Fixed, semantic colors — the confidence level reads the same on either tab. */
@@ -2619,7 +2627,7 @@ body.section-cocktails .intro-bar { display: inline; }
 .bt-src-ten { flex: none; font-family: var(--font-mono); font-size: 0.85rem; font-weight: 600; color: #8E3120; }
 .bt-src-go { flex: none; color: var(--faint); font-size: 0.9rem; }
 .bt-tag {
-  font-family: var(--font-mono); font-size: 0.65rem; font-weight: 600; color: var(--faint);
+  font-family: var(--font-mono); font-size: 0.8125rem; font-weight: 600; color: var(--faint);
   background: var(--chip); border-radius: 999px; padding: 1px 6px; margin-left: 4px; white-space: nowrap;
 }
 .bt-lookup-card {
@@ -2631,7 +2639,7 @@ body.section-cocktails .intro-bar { display: inline; }
 .inv-score {
   flex: none; border: 0; border-radius: 8px; background: #F7ECE9; color: #8E3120;
   font-family: var(--font-display); font-weight: 700; font-size: 0.88rem;
-  min-width: 44px; min-height: 32px; padding: 4px 8px; cursor: pointer;
+  min-width: 44px; min-height: 40px; padding: 4px 8px; cursor: pointer;
 }
 .bt-check { margin: -4px 0 0; font-size: 0.85rem; color: var(--faint); line-height: 1.5; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .bt-check .spinner { width: 14px; height: 14px; }
@@ -2668,7 +2676,7 @@ body.section-cocktails .intro-bar { display: inline; }
 /* Score card: a crowd's median under the experts' score, clearly apart from it. */
 .bt-community { margin: -4px 0 0; font-size: 0.85rem; line-height: 1.45; }
 .bt-community a { color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
-.bt-community-note { display: block; color: var(--faint); font-size: 0.8rem; margin-top: 2px; }
+.bt-community-note { display: block; color: var(--faint); font-size: 0.8125rem; margin-top: 2px; }
 /* Score card: what to make with the bottle. */
 .bt-makes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .bt-makes-label { font-size: 0.85rem; color: var(--faint); }
@@ -2688,7 +2696,7 @@ body.section-cocktails .intro-bar { display: inline; }
 }
 .bar-pref-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .bar-pref-copy strong { font-size: 0.92rem; color: var(--ink); }
-.bar-pref-copy small { font-size: 0.8rem; color: var(--faint); line-height: 1.4; }
+.bar-pref-copy small { font-size: 0.8125rem; color: var(--faint); line-height: 1.4; }
 
 .codex-bar {
   display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; overflow-x: auto;
@@ -2698,19 +2706,19 @@ body.section-cocktails .intro-bar { display: inline; }
 .codex-bar::-webkit-scrollbar { display: none; }
 .codex-chip, .codex-classify-btn {
   flex: none; display: inline-flex; align-items: center; gap: 5px;
-  min-height: 36px; padding: 6px 12px; border-radius: 999px;
+  min-height: 40px; padding: 6px 13px; border-radius: 999px;
   border: 1px solid var(--line); background: var(--card); color: var(--ink);
   font-size: 0.84rem; font-weight: 600; cursor: pointer; white-space: nowrap;
 }
 .codex-chip.is-on, .codex-chip[aria-pressed="true"] {
   background: var(--accent); border-color: var(--accent); color: #fff;
 }
-.codex-cnt { font-family: var(--font-mono); font-size: 0.72rem; opacity: 0.78; }
+.codex-cnt { font-family: var(--font-mono); font-size: 0.8125rem; opacity: 0.78; }
 .codex-classify-btn { border-color: #E3B4A8; background: #FDF6F4; color: #8E3120; }
 .codex-classify-btn[disabled] { opacity: 0.65; cursor: default; }
 
 .codex-pill {
-  font-family: var(--font-mono); font-size: 0.68rem; font-weight: 600;
+  font-family: var(--font-mono); font-size: 0.8125rem; font-weight: 600;
   color: #8E3120; background: #F7ECE9; border-radius: 999px; padding: 2px 8px; white-space: nowrap;
 }
 .codex-group-head {
@@ -2721,7 +2729,7 @@ body.section-cocktails .intro-bar { display: inline; }
 .codex-group-head strong { font-family: var(--font-display); font-size: 1.08rem; font-weight: 700; color: var(--ink); }
 .codex-group-head span { font-size: 0.82rem; color: var(--faint); }
 .codex-group-head em {
-  margin-left: auto; font-style: normal; font-family: var(--font-mono); font-size: 0.75rem; color: var(--faint);
+  margin-left: auto; font-style: normal; font-family: var(--font-mono); font-size: 0.8125rem; color: var(--faint);
 }
 
 .bt-sc-filter {
@@ -2730,7 +2738,7 @@ body.section-cocktails .intro-bar { display: inline; }
 }
 .bt-sc-filter[hidden] { display: none !important; }
 .bt-sc-filter::-webkit-scrollbar { display: none; }
-.bt-sc-chip { min-height: 36px; padding: 6px 11px; font-size: 0.8rem; }
+.bt-sc-chip { min-height: 40px; padding: 6px 11px; font-size: 0.8125rem; }
 
 .bt-sc-coverage {
   display: flex; flex-direction: column; gap: 8px;
@@ -2738,14 +2746,14 @@ body.section-cocktails .intro-bar { display: inline; }
 }
 .bt-sc-coverage[hidden] { display: none !important; }
 .bt-sc-cov-label {
-  font-family: var(--font-mono); font-size: 0.72rem; font-weight: 600;
+  font-family: var(--font-mono); font-size: 0.8125rem; font-weight: 600;
   letter-spacing: 0.04em; text-transform: uppercase; color: var(--faint);
 }
 .bt-sc-cov-pills { display: flex; flex-wrap: wrap; gap: 6px; }
 .bt-sc-cov-pill {
   min-height: 32px; padding: 4px 10px; border-radius: 999px;
   border: 1px dashed var(--line); background: transparent; color: var(--faint);
-  font-size: 0.78rem; font-weight: 600; cursor: pointer;
+  font-size: 0.8125rem; font-weight: 600; cursor: pointer;
 }
 .bt-sc-cov-pill.is-have {
   border-style: solid; border-color: #B7CFB4; background: #EDF3EC; color: #2F5A2C;
@@ -2763,10 +2771,10 @@ body.section-cocktails .intro-bar { display: inline; }
   background: #F7ECE9; color: #8E3120; border: 1.5px solid #E2B9AD;
   font-family: var(--font-display); font-size: 1rem; font-weight: 700; line-height: 1;
 }
-.sc-badge.is-spec { font-family: var(--font-body); font-size: 0.72rem; letter-spacing: 0.02em; background: var(--chip); color: var(--ink); border-color: var(--line); }
+.sc-badge.is-spec { font-family: var(--font-body); font-size: 0.8125rem; letter-spacing: 0.02em; background: var(--chip); color: var(--ink); border-color: var(--line); }
 .sc-badge.is-none { background: transparent; color: var(--faint); border-style: dashed; border-color: var(--line); }
 .sc-badge.is-sm { min-width: 22px; height: 22px; padding: 0 5px; font-size: 0.84rem; border-width: 1px; }
-.sc-badge.is-sm.is-spec { font-size: 0.64rem; }
+.sc-badge.is-sm.is-spec { font-size: 0.8125rem; }
 /* In a bottle row: its own column between the score and the name. */
 .bt-sc-col { flex: none; display: flex; align-items: center; }
 /* On the score card: a line of its own under the bottle's name. */
@@ -2776,7 +2784,7 @@ body.section-cocktails .intro-bar { display: inline; }
 .bt-sc-chip, .bt-sc-cov-pill { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 /* After a rum in a recipe's ingredient list. */
 .ing-sc { display: inline-flex; align-items: center; gap: 5px; margin-left: 8px; vertical-align: 1px; white-space: nowrap; }
-.ing-sc-name { font-size: 0.78rem; font-weight: 600; color: #8E3120; }
+.ing-sc-name { font-size: 0.8125rem; font-weight: 600; color: #8E3120; }
 /* Bar & Pantry: the rum's style on a line under its name. */
 .inv-row-label { display: block; }
 .inv-row.has-sc { flex-wrap: wrap; row-gap: 6px; }

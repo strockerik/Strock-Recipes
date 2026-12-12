@@ -177,6 +177,11 @@ async function runTests() {
     assert("…which shows just the syrup", shown.join() === "c4", shown.join());
     click($("#clear-tags")); await delay(150);
 
+    // ---------- Codex chips: only families that have cocktails ----------
+    var chips = Array.prototype.slice.call(document.querySelectorAll("#codex-bar [data-codex-filter]")).map(txt);
+    assert("no Codex chip shows an empty family", !chips.some(function (c) { return / 0$/.test(c); }), chips.join(" | "));
+    assert("…but the families in use are there", chips.some(function (c) { return /^Highball/.test(c); }), chips.join(" | "));
+
     // ---------- classify ----------
     assert("Classify offers the three unclassified cocktails", /Classify 3/.test(txt($("#codex-classify-all"))), txt($("#codex-bar")));
     click($("#codex-classify-all"));
@@ -249,6 +254,7 @@ async function runTests() {
     var lis = Array.prototype.slice.call(document.querySelectorAll('.item[data-id="c6"] .ing-list li'));
     function badgeOf(re) { var li = lis.filter(function (x) { return re.test(txt(x)); })[0]; var b = li && li.querySelector(".ing-sc .sc-badge"); return b ? txt(b) + "|" + txt(li.querySelector(".ing-sc-name")) + "|" + b.getAttribute("title") : ""; }
     lis = Array.prototype.slice.call(document.querySelectorAll('.item[data-id="c6"] .ing-list li'));
+    assert("the + button steps aside while a recipe is open", $("#add-fab").classList.contains("is-tucked"), $("#add-fab").className);
     assert("“white rum” reads as 2 · Blend Light, from the wording", /^2\|Blend Light\|.*wording/.test(badgeOf(/white rum/)), badgeOf(/white rum/));
     assert("“Smith & Cross” uses the style of your own bottle", /^1\|Pot Light\|.*your Smith & Cross/.test(badgeOf(/Smith/)), badgeOf(/Smith/));
     assert("“Hampden Estate rum” is found in the catalog", /^PA\|Pot Aged\|.*Hampden Estate 8/.test(badgeOf(/Hampden/)), badgeOf(/Hampden/));
@@ -257,6 +263,11 @@ async function runTests() {
     $("#pref-sc").checked = false; $("#pref-sc").dispatchEvent(new Event("change", { bubbles: true })); await delay(200);
     assert("turning Smuggler's Cove off hides them", !document.querySelector('.item[data-id="c6"] .ing-sc'), "");
     $("#pref-sc").checked = true; $("#pref-sc").dispatchEvent(new Event("change", { bubbles: true })); await delay(200);
+    for (var k = 0; k < 10 && document.querySelector(".item.is-open"); k++) {   // each close redraws its row: re-query
+      click(document.querySelector(".item.is-open .item-head")); await delay(120);
+    }
+    assert("…and comes back once every recipe is closed", !document.querySelector(".item.is-open") && !$("#add-fab").classList.contains("is-tucked"),
+      document.querySelectorAll(".item.is-open").length + " open, " + $("#add-fab").className);
   } catch (e) {
     assert("no exception", false, String(e && e.stack || e));
   }
