@@ -10,6 +10,9 @@ restock filter behaves:
     the filter exists to surface)
   - keeps each row's 🛒 restock affordance
   - carries across the Pantry/Bar tabs, and toggles back off
+  - 🔍 Find: a small button opens a box that narrows the list as you type (name
+    or category, accents ignored), opens collapsed categories, combines with
+    "Only what's out", says when nothing matches, and clears on Escape / reopen
 No backend, no spend. Run: python3 testing-skills/inventory_filter_smoke_test.py
 """
 import http.server, socketserver, subprocess, os, re, json, sys, threading, pathlib
@@ -33,7 +36,8 @@ var FAKE_INVENTORY = [
   { id:"i3", section:"pantry", category:"Spices",  name:"cumin",     status:"out" },
   { id:"i4", section:"pantry", category:"Produce", name:"lemons",    status:"out" },
   { id:"i5", section:"pantry", category:"Produce", name:"apples",    status:"in"  },
-  { id:"i6", section:"bar",    category:"gin",     name:"Tanqueray", status:"out" }
+  { id:"i6", section:"bar",    category:"gin",     name:"Tanqueray", status:"out" },
+  { id:"i7", section:"bar",    category:"rum",     name:"Flor de Caña 12", status:"in" }
 ];
 function makeBuilder(table) {
   var val = function () {
@@ -118,6 +122,36 @@ async function runTests() {
     assert("a shelf picked by hand isn't overridden", cat.value === "Other", cat.value);
     click(document.querySelector("#inv-tab-bar")); await delay(120);
     assert("the bar form keeps the spirit first", !form.classList.contains("is-pantry"), form.className);
+
+    // ---- 🔍 Find ----
+    var tog = document.querySelector("#inv-find-toggle"), box = document.querySelector("#inv-find");
+    function find(v) { box.value = v; box.dispatchEvent(new Event("input", { bubbles: true })); return delay(120); }
+    assert("Find is a small button, with the box closed", tog && !tog.hidden && box.hidden && tog.classList.contains("small"), "");
+    click(document.querySelector('[data-inv-cat="rum"]')); await delay(120);   // collapse rum first
+    click(tog); await delay(120);
+    assert("Find opens the box", !box.hidden && tog.getAttribute("aria-pressed") === "true", "");
+    assert("…and puts the cursor in it", document.activeElement === box, document.activeElement && document.activeElement.id);
+    assert("…with a placeholder for this list", /bar/.test(box.placeholder), box.placeholder);
+    await find("cana");
+    var f = names();
+    assert("typing narrows the list, ignoring accents (cana finds Caña)", f.length === 1 && /Flor de Ca/.test(f[0]), f.join(","));
+    assert("a collapsed category opens while finding", !document.querySelector(".inv-group.is-collapsed"), "");
+    await find("GIN");
+    f = names();
+    assert("it matches the category too, any case", f.length === 1 && /Tanqueray/.test(f[0]), f.join(","));
+    await find("flor");
+    click(document.querySelector("#inv-out-filter")); await delay(150);
+    assert("it combines with Only what's out", /Nothing out matches/.test(document.querySelector("#inventory-content").textContent), document.querySelector("#inventory-content").textContent);
+    click(document.querySelector("#inv-out-filter")); await delay(150);
+    await find("zzz");
+    assert("no match says so", /Nothing matches “zzz”/.test(document.querySelector("#inventory-content").textContent), document.querySelector("#inventory-content").textContent);
+    box.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await delay(150);
+    assert("Escape closes and clears it", box.hidden && box.value === "" && names().length === 2, names().join(","));
+    assert("…and the panel stays open", !document.querySelector("#inventory-panel").hidden, "");
+    click(tog); await delay(100); await find("gin");
+    click(document.querySelector("#close-inventory")); await delay(100);
+    click(document.querySelector("#open-inventory")); await delay(200);
+    assert("reopening the panel starts with Find closed", document.querySelector("#inv-find").hidden && document.querySelector("#inv-find").value === "", "");
   } catch (e) { assert("no exception", false, String(e && e.stack || e)); }
   finish();
 }

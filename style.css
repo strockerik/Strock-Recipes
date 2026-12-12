@@ -2343,8 +2343,10 @@ body.section-cocktails .intro-bar { display: inline; }
 /* Wrap so the Add button never spills off a narrow phone screen. */
 /* Restock filter — sits directly above the list it narrows. The margin lives on
    the button so the row collapses to nothing when it's hidden (empty inventory). */
-.inv-filter { display: flex; justify-content: flex-end; }
-.inv-filter .ghost-btn { margin-bottom: 10px; }
+.inv-filter { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; margin-bottom: 10px; }
+/* Open, the box gets its own full-width row; the buttons sit below it. */
+.inv-filter .inv-find { flex: 1 1 100%; min-width: 0; padding-top: 8px; padding-bottom: 8px; font-size: 1rem; }
+.inv-filter .ghost-btn { flex: none; }
 .inv-filter .ghost-btn:disabled { opacity: 0.45; cursor: default; }
 
 .inv-add { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }

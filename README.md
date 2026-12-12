@@ -552,6 +552,11 @@ Frozen); the guess can be changed, and a shelf picked by hand isn't
 overridden. The bar keeps the spirit type first, since there the brand is
 optional.
 
+To find something in a long list, tap **🔍 Find** above it and type: the list
+narrows to names or categories that match (accents ignored, so "cana" finds
+Caña), collapsed categories open, and it combines with **Only what's out**.
+Escape, the button again, or reopening the panel clears it (v2.4.1).
+
 **The generator opens on three choices.** *Dinner from what I have* is one tap:
 it sends the pantry's in-stock food (not the condiments/spices or beverages
 shelves, at most 40 items) as the ingredients, with no grocery run, about 30
@@ -1500,7 +1505,10 @@ labels). The choice is stored in `profiles.bar_prefs`.
   paid call per 100, counted against the 60-a-day ideas limit). A drink the
   classifier can't place (a syrup, an infusion) is remembered on that device
   and not sent again; set its family by hand if you like. Copies, the in-app
-  backup and `backup_recipes.py` all keep the family.
+  backup and `backup_recipes.py` all keep the family. A syrup, juice or other
+  prep gets the **syrup** style tag (v2.4.1): it shows as a "syrup" chip in the
+  filter sheet, link imports of a bar prep are tagged with it, and ✨ Classify
+  skips it, since a prep has no family.
 - **Smuggler's Cove rum styles** (`spirit_products.rum_sc_category` for the
   shared catalog, `inventory_items.rum_sc_category` for your own override):
   categories ①–⑧ plus six unnumbered styles, grouped as "Specialty". Bottles →

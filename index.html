@@ -676,6 +676,7 @@
             <label class="tag-pick"><input type="checkbox" name="rf-tag" value="stirred"><span>stirred</span></label>
             <label class="tag-pick"><input type="checkbox" name="rf-tag" value="classic"><span>classic</span></label>
             <label class="tag-pick"><input type="checkbox" name="rf-tag" value="low-abv"><span>low-abv</span></label>
+            <label class="tag-pick"><input type="checkbox" name="rf-tag" value="syrup"><span>syrup</span></label>
           </div>
           <div id="rf-codex-group" class="tag-picker-group" hidden>
             <span class="tag-picker-label">Cocktail Codex family</span>
@@ -941,6 +942,8 @@
         <button type="submit" class="solid-btn small">Add</button>
       </form>
       <div class="inv-filter">
+        <input id="inv-find" class="search inv-find" type="search" placeholder="Find…" aria-label="Find in this list" autocomplete="off" hidden>
+        <button type="button" id="inv-find-toggle" class="ghost-btn small" aria-pressed="false" aria-controls="inv-find">🔍 Find</button>
         <button type="button" id="inv-out-filter" class="ghost-btn small" aria-pressed="false">Only what's out</button>
       </div>
       <div id="inventory-content" class="inventory-content"></div>

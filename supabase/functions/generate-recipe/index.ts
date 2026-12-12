@@ -77,7 +77,7 @@ const KITCHEN_CUISINE_TAGS = ["italian", "american", "mexican", "mediterranean",
 const KITCHEN_PROTEIN_TAGS = ["chicken", "beef", "pork", "seafood", "vegetarian", "vegan"];
 const KITCHEN_DISH_TAGS = ["pizza", "pasta", "burger", "taco", "casserole", "soup", "salad", "sandwich", "bread", "breakfast", "dessert", "main-dish", "side-dish", "sauce"];
 const BAR_SPIRIT_TAGS = ["rum", "gin", "whiskey", "tequila", "vodka", "brandy", "amaro", "non-alcoholic"];
-const BAR_STYLE_TAGS = ["sour", "collins", "highball", "tiki", "frozen", "stirred", "classic", "low-abv"];
+const BAR_STYLE_TAGS = ["sour", "collins", "highball", "tiki", "frozen", "stirred", "classic", "low-abv", "syrup"];
 const CODEX_FAMILIES = ["old-fashioned", "martini", "daiquiri", "sidecar", "highball", "flip"] as const;
 const CODEX_SET = new Set<string>(CODEX_FAMILIES);
 const ALL_TAGS = [
@@ -98,7 +98,7 @@ const RECIPE_SCHEMA = {
       type: "array",
       items: { type: "string", enum: ALL_TAGS },
       maxItems: 3,
-      description: "0-3 tags from this fixed list ONLY, whichever genuinely apply: for a kitchen recipe, at most one cuisine tag, one protein/diet tag, and one dish-type tag; for a bar recipe, at most one spirit tag and one style tag. Never invent a tag outside this list."
+      description: "0-3 tags from this fixed list ONLY, whichever genuinely apply: for a kitchen recipe, at most one cuisine tag, one protein/diet tag, and one dish-type tag; for a bar recipe, at most one spirit tag and one style tag. Never invent a tag outside this list. The bar tag 'syrup' is only for a prep itself (a syrup, cordial, shrub, cocktail juice or cream of coconut), never for a drink that uses one."
     },
     codex_family: {
       anyOf: [{ type: "string", enum: CODEX_FAMILIES }, { type: "null" }],

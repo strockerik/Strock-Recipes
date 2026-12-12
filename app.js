@@ -6,7 +6,7 @@
   // release ships (minor for features and fixes, e.g. 1.1; major for a big
   // change). It is a label for people, separate from the service worker's
   // cache VERSION in sw.js, which only needs bumping to retire old caches.
-  const APP_VERSION = "2.4";
+  const APP_VERSION = "2.4.1";
 
   // ---------- State ----------
   let section = "recipes"; // "recipes" | "cocktails"
@@ -57,6 +57,7 @@
   let invSection = "bar"; // which sub-tab the inventory panel is showing: "bar" | "pantry"
   let collapsedInvCats = new Set(); // "<section>:<category>" keys the user has collapsed; persisted
   let invOutOnly = false; // inventory filter: show only out-of-stock items (resets each open)
+  let invFind = "";       // inventory filter: text typed in Find (resets each open)
   // Dietary preferences, stored on the profile row (cross-device); honored silently by the generator.
   let dietPrefs = { diets: [], allergies: [], avoid: [] };
   // Optional Bar frameworks (profile-backed, both off by default).
@@ -345,6 +346,8 @@
   const inventoryContent = $("#inventory-content");
   const invGenerateBtn = $("#inv-generate");
   const invOutFilterBtn = $("#inv-out-filter");
+  const invFindToggle = $("#inv-find-toggle");
+  const invFindInput = $("#inv-find");
 
   // AI recipe generator panel
   const addRecipeGenerateBtn = $("#add-recipe-generate");
@@ -2063,6 +2066,8 @@
 
   // ---------- Bar & pantry inventory UI ----------
   const invCap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : "");
+  // Lowercase without accents, so "anejo" finds "Añejo" and "creme" finds "Crème".
+  function foldText(s) { return String(s || "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase(); }
   // Text sent to the generator for one inventory item: bar items lead with the
   // spirit TYPE (what the AI actually reasons about), keeping the brand in
   // parens when set, rather than a bare brand name it would have to reverse-map
@@ -2149,13 +2154,20 @@
     invOutFilterBtn.disabled = outCount === 0 && !invOutOnly;
     invOutFilterBtn.textContent = `Only what's out${outCount ? ` · ${outCount}` : ""}`;
     invOutFilterBtn.setAttribute("aria-pressed", String(invOutOnly));
+    invFindToggle.hidden = !items.length;
+    invFindToggle.setAttribute("aria-pressed", String(!invFindInput.hidden));
+    invFindInput.placeholder = invSection === "bar" ? "Find in your bar…" : "Find in your pantry…";
     if (!items.length) {
       inventoryContent.innerHTML = `<p class="inv-empty">Nothing here yet — add what you have on hand above.</p>`;
       return;
     }
-    const shown = invOutOnly ? items.filter((i) => i.status === "out") : items;
+    const q = foldText(invFind.trim());
+    const shown = items.filter((i) => (!invOutOnly || i.status === "out") &&
+      (!q || foldText(`${i.name || ""} ${i.category || ""}`).includes(q)));
     if (!shown.length) {
-      inventoryContent.innerHTML = `<p class="inv-empty">Nothing's out — you're fully stocked.</p>`;
+      inventoryContent.innerHTML = `<p class="inv-empty">${q
+        ? `Nothing ${invOutOnly ? "out " : ""}matches “${esc(invFind.trim())}”.`
+        : "Nothing's out — you're fully stocked."}</p>`;
       return;
     }
     const groups = {};
@@ -2214,7 +2226,7 @@
       const heading = esc(invSection === "bar" ? invCap(cat) : cat);
       // While filtering, always expand — a collapsed category would hide the very
       // out-of-stock rows the filter exists to surface.
-      const collapsed = !invOutOnly && collapsedInvCats.has(invSection + ":" + cat);
+      const collapsed = !invOutOnly && !q && collapsedInvCats.has(invSection + ":" + cat);
       return `<div class="inv-group${collapsed ? " is-collapsed" : ""}">
         <button type="button" class="inv-cat" data-inv-cat="${esc(cat)}" aria-expanded="${!collapsed}">
           <span class="inv-cat-caret" aria-hidden="true">▸</span>
@@ -2230,6 +2242,7 @@
     linkBarBottles();
     invSection = section === "cocktails" ? "bar" : "pantry";
     invOutOnly = false; // always open on the full list — a sticky filter reads as "my inventory vanished"
+    closeInvFind();
     renderInventoryPanel();
     inventoryPanel.hidden = false;
   }
@@ -2256,6 +2269,22 @@
   invOutFilterBtn.addEventListener("click", () => {
     invOutOnly = !invOutOnly;
     renderInventoryPanel();
+  });
+  // Find: a small button that opens a box; typing narrows the list as you go.
+  // Closing it (the button again, Escape, or reopening the panel) clears it.
+  function closeInvFind() {
+    invFind = "";
+    invFindInput.value = "";
+    invFindInput.hidden = true;
+  }
+  invFindToggle.addEventListener("click", () => {
+    if (invFindInput.hidden) { invFindInput.hidden = false; invFindInput.focus(); }
+    else closeInvFind();
+    renderInventoryPanel();
+  });
+  invFindInput.addEventListener("input", () => { invFind = invFindInput.value; renderInventoryPanel(); });
+  invFindInput.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeInvFind(); renderInventoryPanel(); invFindToggle.focus(); }
   });
   invAddForm.addEventListener("submit", (e) => {
     e.preventDefault();
@@ -3360,7 +3389,9 @@
   }
   function classifiableCocktails() {
     const skip = codexUnplaceable();
-    return DATA.cocktails.filter((it) => !it.codexFamily && !skip.has(it.id));
+    // A syrup, juice or other prep (tagged "syrup") isn't a drink, so it has no
+    // family to find: don't pay to ask.
+    return DATA.cocktails.filter((it) => !it.codexFamily && !skip.has(it.id) && !it.tags.includes("syrup"));
   }
 
   async function classifyUnclassifiedCocktails() {

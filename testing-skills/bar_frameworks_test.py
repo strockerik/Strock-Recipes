@@ -9,6 +9,8 @@ table state and logs every call, with Cocktail Codex turned on, then checks:
   - the in-app backup carries each cocktail's family
   - "Copy to my book" keeps a shared cocktail's family
   - saving a recipe still works before supabase/sql/bar-codex-sc.sql has run
+  - a recipe tagged "syrup" gets a syrup filter chip, a box in the recipe
+    form, and is never sent to ✨ Classify (it isn't a drink)
   - Bar & Pantry's rum-style menu shows the catalog's style, takes your own,
     and goes back to the catalog's
 NOTE: runs UNSTYLED — no layout assertions (those live in viewport_smoke_test.py).
@@ -43,7 +45,8 @@ var DB = {
     cocktail("c1", "u1", "Daiquiri", null),
     cocktail("c2", "u1", "Gimlet", null),
     cocktail("c3", "u1", "Rich Simple Syrup", null),
-    cocktail("c9", "u2", "Pat's Martini", "martini")
+    cocktail("c9", "u2", "Pat's Martini", "martini"),
+    Object.assign(cocktail("c4", "u1", "Orgeat Syrup", null), { tags: ["syrup"] })
   ],
   recipe_shares: [{ recipe_id: "c9", shared_with_user_id: "u1", shared_by_user_id: "u2", created_at: "2026-04-01T00:00:00Z" }],
   profiles: [{ id: "u1", display_name: "T", diet_prefs: null, grocery_prefs: null, kroger_prefs: null, bar_prefs: { cocktailCodex: true, smugglersCove: true } }],
@@ -153,13 +156,22 @@ async function runTests() {
   try {
     click($(".tab-bar"));
     await until(function () { return !!$("#codex-classify-all"); });
+    // ---------- syrup filter ----------
+    assert("the recipe form offers a syrup tag", !!document.querySelector('input[name="rf-tag"][value="syrup"]'), "");
+    var syrupChip = Array.prototype.slice.call(document.querySelectorAll("#filter-tag-cloud [data-tag]")).filter(function (b) { return b.dataset.tag === "syrup"; })[0];
+    assert("the filter sheet has a syrup chip", syrupChip && /syrup · 1/.test(txt(syrupChip)), txt($("#filter-tag-cloud")));
+    click(syrupChip); await delay(150);
+    var shown = Array.prototype.slice.call(document.querySelectorAll("#item-list .item")).map(function (li) { return li.dataset.id; });
+    assert("…which shows just the syrup", shown.join() === "c4", shown.join());
+    click($("#clear-tags")); await delay(150);
+
     // ---------- classify ----------
     assert("Classify offers the three unclassified cocktails", /Classify 3/.test(txt($("#codex-classify-all"))), txt($("#codex-bar")));
     click($("#codex-classify-all"));
     await until(function () { return INVOKES.length && !$("#codex-classify-all"); }, 3000);
     await delay(300);
     var sent = (INVOKES[0] && INVOKES[0].body.recipes || []).map(function (r) { return r.id; }).sort();
-    assert("one classify request with your three cocktails", INVOKES.length === 1 && sent.join() === "c1,c2,c3", JSON.stringify(sent));
+    assert("one classify request with your three cocktails — never the syrup", INVOKES.length === 1 && sent.join() === "c1,c2,c3", JSON.stringify(sent));
     var ups = calls("recipes", "update");
     assert("two cocktails in one family are saved in ONE write", ups.length === 1, JSON.stringify(ups));
     assert("…filtered to exactly those two", ups[0] && ups[0].filters.some(function (f) { return f[0] === "in" && f[2].slice().sort().join() === "c1,c2"; }), JSON.stringify(ups[0] && ups[0].filters));

@@ -108,7 +108,7 @@ const KITCHEN_CUISINE_TAGS = ["italian", "american", "mexican", "mediterranean",
 const KITCHEN_PROTEIN_TAGS = ["chicken", "beef", "pork", "seafood", "vegetarian", "vegan"];
 const KITCHEN_DISH_TAGS = ["pizza", "pasta", "burger", "taco", "casserole", "soup", "salad", "sandwich", "bread", "breakfast", "dessert", "main-dish", "side-dish", "sauce"];
 const BAR_SPIRIT_TAGS = ["rum", "gin", "whiskey", "tequila", "vodka", "brandy", "amaro", "non-alcoholic"];
-const BAR_STYLE_TAGS = ["sour", "collins", "highball", "tiki", "frozen", "stirred", "classic", "low-abv"];
+const BAR_STYLE_TAGS = ["sour", "collins", "highball", "tiki", "frozen", "stirred", "classic", "low-abv", "syrup"];
 const CODEX_FAMILIES = ["old-fashioned", "martini", "daiquiri", "sidecar", "highball", "flip"] as const;
 const CODEX_SET = new Set<string>(CODEX_FAMILIES);
 const ALL_TAGS = [
@@ -128,7 +128,7 @@ const RECIPE_SCHEMA = {
       type: "array",
       items: { type: "string", enum: ALL_TAGS },
       maxItems: 3,
-      description: "0-3 tags from this fixed list ONLY, whichever genuinely apply: for a kitchen recipe, at most one cuisine tag, one protein/diet tag, and one dish-type tag; for a bar recipe, at most one spirit tag and one style tag. Omit any category that doesn't clearly fit — never invent a tag outside this list."
+      description: "0-3 tags from this fixed list ONLY, whichever genuinely apply: for a kitchen recipe, at most one cuisine tag, one protein/diet tag, and one dish-type tag; for a bar recipe, at most one spirit tag and one style tag. Omit any category that doesn't clearly fit — never invent a tag outside this list. The bar tag 'syrup' is only for a prep itself (a syrup, cordial, shrub, cocktail juice or cream of coconut), never for a drink that uses one."
     },
     codex_family: {
       anyOf: [{ type: "string", enum: CODEX_FAMILIES }, { type: "null" }],
@@ -213,7 +213,7 @@ FORMATTING
 - Normalize fractions and ranges to decimals ("1/2" -> 0.5, "1-2 tsp" -> 1.5). Keep oven temperatures (e.g. "415°") in the relevant method step, never as an ingredient.
 - Only a genuine season-to-taste item (e.g. "salt to taste") gets amount and unit null; everything else should have an estimated concrete amount and unit (and flag estimates in the "AI added:" note).
 - Preserve the given order of steps; slot any completed steps into their natural position.
-- section: "bar" only for a cocktail or mixed drink, otherwise "kitchen".
+- section: "bar" only for a cocktail or mixed drink, or for something made for the bar (a syrup, cordial, shrub, cocktail juice or cream of coconut), otherwise "kitchen". A bar prep like that gets the style tag "syrup" and codex_family null.
 - base_servings: the number the amounts are written for (default 4 for food, 1 for a single cocktail). servings_label: the unit, e.g. "servings", "pizzas", "glasses", "loaves".
 - tags: 0-3 tags, ONLY from the fixed list in the schema. For kitchen: at most one cuisine (${KITCHEN_CUISINE_TAGS.join(", ")}), one protein/diet (${KITCHEN_PROTEIN_TAGS.join(", ")}), and one dish type (${KITCHEN_DISH_TAGS.join(", ")}). For bar: at most one spirit (${BAR_SPIRIT_TAGS.join(", ")}) and one style (${BAR_STYLE_TAGS.join(", ")}). Skip any category that doesn't clearly apply — do not force a tag, and never use a word outside these lists.
 - codex_family: ONLY when section is "bar", classify the drink into one of the 6 Cocktail Codex root families (otherwise null; ALWAYS null for section "kitchen"):

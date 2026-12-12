@@ -92,7 +92,7 @@ const KITCHEN_CUISINE_TAGS = ["italian", "american", "mexican", "mediterranean",
 const KITCHEN_PROTEIN_TAGS = ["chicken", "beef", "pork", "seafood", "vegetarian", "vegan"];
 const KITCHEN_DISH_TAGS = ["pizza", "pasta", "burger", "taco", "casserole", "soup", "salad", "sandwich", "bread", "breakfast", "dessert", "main-dish", "side-dish", "sauce"];
 const BAR_SPIRIT_TAGS = ["rum", "gin", "whiskey", "tequila", "vodka", "brandy", "amaro", "non-alcoholic"];
-const BAR_STYLE_TAGS = ["sour", "collins", "highball", "tiki", "frozen", "stirred", "classic", "low-abv"];
+const BAR_STYLE_TAGS = ["sour", "collins", "highball", "tiki", "frozen", "stirred", "classic", "low-abv", "syrup"];
 const ALL_TAGS = [
   ...KITCHEN_CUISINE_TAGS, ...KITCHEN_PROTEIN_TAGS, ...KITCHEN_DISH_TAGS,
   ...BAR_SPIRIT_TAGS, ...BAR_STYLE_TAGS
@@ -112,7 +112,7 @@ const RECIPE_SCHEMA = {
       type: "array",
       items: { type: "string", enum: ALL_TAGS },
       maxItems: 3,
-      description: "0-3 tags from this fixed list ONLY — at most one spirit tag and one style tag. Never invent a tag outside this list."
+      description: "0-3 tags from this fixed list ONLY — at most one spirit tag and one style tag. Never invent a tag outside this list. The bar tag 'syrup' is only for a prep itself (a syrup, cordial, shrub, cocktail juice or cream of coconut), never for a drink that uses one."
     },
     base_servings: { type: "integer", description: "The number of drinks the amounts are written for" },
     servings_label: { type: "string", description: "Unit for servings, e.g. 'drink', 'drinks'" },
