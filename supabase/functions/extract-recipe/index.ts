@@ -109,6 +109,8 @@ const KITCHEN_PROTEIN_TAGS = ["chicken", "beef", "pork", "seafood", "vegetarian"
 const KITCHEN_DISH_TAGS = ["pizza", "pasta", "burger", "taco", "casserole", "soup", "salad", "sandwich", "bread", "breakfast", "dessert", "main-dish", "side-dish", "sauce"];
 const BAR_SPIRIT_TAGS = ["rum", "gin", "whiskey", "tequila", "vodka", "brandy", "amaro", "non-alcoholic"];
 const BAR_STYLE_TAGS = ["sour", "collins", "highball", "tiki", "frozen", "stirred", "classic", "low-abv"];
+const CODEX_FAMILIES = ["old-fashioned", "martini", "daiquiri", "sidecar", "highball", "flip"] as const;
+const CODEX_SET = new Set<string>(CODEX_FAMILIES);
 const ALL_TAGS = [
   ...KITCHEN_CUISINE_TAGS, ...KITCHEN_PROTEIN_TAGS, ...KITCHEN_DISH_TAGS,
   ...BAR_SPIRIT_TAGS, ...BAR_STYLE_TAGS
@@ -127,6 +129,10 @@ const RECIPE_SCHEMA = {
       items: { type: "string", enum: ALL_TAGS },
       maxItems: 3,
       description: "0-3 tags from this fixed list ONLY, whichever genuinely apply: for a kitchen recipe, at most one cuisine tag, one protein/diet tag, and one dish-type tag; for a bar recipe, at most one spirit tag and one style tag. Omit any category that doesn't clearly fit — never invent a tag outside this list."
+    },
+    codex_family: {
+      anyOf: [{ type: "string", enum: CODEX_FAMILIES }, { type: "null" }],
+      description: "For section='bar', the Cocktail Codex root family; ALWAYS null for section='kitchen'."
     },
     base_servings: { type: "integer", description: "The number of servings/portions the ingredient amounts are written for" },
     servings_label: { type: "string", description: "Unit for servings, e.g. 'servings', 'pizzas', 'glasses', 'loaves'" },
@@ -157,7 +163,7 @@ const RECIPE_SCHEMA = {
     },
     notes: { type: ["string", "null"], description: "Any additional notes, tips, or variations, or null" }
   },
-  required: ["name", "subtitle", "source", "section", "tags", "base_servings", "servings_label", "ingredients", "method", "notes"]
+  required: ["name", "subtitle", "source", "section", "tags", "codex_family", "base_servings", "servings_label", "ingredients", "method", "notes"]
 };
 
 // Groq's strict json_schema mode (OpenAI-compatible) requires every object to set
@@ -210,6 +216,13 @@ FORMATTING
 - section: "bar" only for a cocktail or mixed drink, otherwise "kitchen".
 - base_servings: the number the amounts are written for (default 4 for food, 1 for a single cocktail). servings_label: the unit, e.g. "servings", "pizzas", "glasses", "loaves".
 - tags: 0-3 tags, ONLY from the fixed list in the schema. For kitchen: at most one cuisine (${KITCHEN_CUISINE_TAGS.join(", ")}), one protein/diet (${KITCHEN_PROTEIN_TAGS.join(", ")}), and one dish type (${KITCHEN_DISH_TAGS.join(", ")}). For bar: at most one spirit (${BAR_SPIRIT_TAGS.join(", ")}) and one style (${BAR_STYLE_TAGS.join(", ")}). Skip any category that doesn't clearly apply — do not force a tag, and never use a word outside these lists.
+- codex_family: ONLY when section is "bar", classify the drink into one of the 6 Cocktail Codex root families (otherwise null; ALWAYS null for section "kitchen"):
+  - "old-fashioned": spirit + sweetener + bitters/seasoning (Old-Fashioned, Sazerac, Mint Julep, Ti' Punch, Corn 'n' Oil)
+  - "martini": spirit + aromatized/fortified wine + optional bitters (Martini, Manhattan, Negroni, Boulevardier, Martinez, Vesper)
+  - "daiquiri": spirit + citrus + sugar/syrup (Daiquiri, Whiskey Sour, Gimlet, Tommy's Margarita, Jungle Bird, Caipirinha)
+  - "sidecar": spirit + citrus + sweet liqueur (Sidecar, Classic Margarita w/ Cointreau, Mai Tai, Last Word, Paper Plane, Cosmopolitan)
+  - "highball": spirit + carbonated/sparkling mixer (Highball, G&T, Dark 'n' Stormy, Mule, Paloma, Tom Collins, Mojito, French 75, Spritz)
+  - "flip": spirit + sweetener + whole egg, cream, or coconut cream emulsion (Flip, Eggnog, White Russian, Piña Colada, Painkiller, Espresso Martini)
 
 SUB-RECIPES (sections)
 - If the recipe is made of distinct components prepared separately — e.g. a dough and a sauce, a cake and a frosting, a cocktail and its own syrup or infusion — label every ingredient AND every step of each component with a short Title-Case \`group\` (e.g. "Dough", "Sauce", "Syrup"). Use the EXACT same label across an ingredient and the steps that make it, so they line up.
@@ -659,6 +672,7 @@ function schemaOrgToRecipe(node: unknown, url: URL, meta: { siteName: string }):
     source,
     section,
     tags,
+    codex_family: null,
     base_servings: parseYield(o["recipeYield"]),
     servings_label: "servings",
     ingredients,
@@ -917,7 +931,17 @@ function isValidRecipe(r: any): boolean {
   }
   if (!Array.isArray(r.method)) return false;
   if (Array.isArray(r.tags) && !r.tags.every((t: unknown) => typeof t === "string" && TAG_SET.has(t as string))) return false;
+  if (r.codex_family != null && (typeof r.codex_family !== "string" || !CODEX_SET.has(r.codex_family))) return false;
   return true;
+}
+
+// deno-lint-ignore no-explicit-any
+function normalizeCodex(r: any) {
+  if (!r || typeof r !== "object") return r;
+  r.codex_family = r.section === "bar" && typeof r.codex_family === "string" && CODEX_SET.has(r.codex_family)
+    ? r.codex_family
+    : null;
+  return r;
 }
 
 // One Groq (OpenAI-compatible) structured-output call with strict JSON schema.
@@ -1030,6 +1054,7 @@ async function runClaude(model: string, userContent: unknown, noRecipeMessage: s
   for (const ing of recipe.ingredients) {
     if (ing && typeof ing.item === "string") ing.item = canonicalizeItem(ing.item);
   }
+  normalizeCodex(recipe);
   return { recipe, usage };
 }
 
@@ -1388,6 +1413,7 @@ Deno.serve(async (req) => {
       if (!groqEligible) return json({ error: "Groq tier not available for this input." });
       const g = await runGroq(userText);
       const valid = !!g.recipe && isValidRecipe(g.recipe);
+      if (g.recipe) normalizeCodex(g.recipe);
       await logAiCall(supabaseClient, task, GROQ.model, valid, Date.now() - started, { usage: g.usage });
       if (!g.recipe) return json({ error: g.error || noRecipeMessage });
       return json({ recipe: g.recipe, extracted_via: "groq", valid });
@@ -1395,6 +1421,7 @@ Deno.serve(async (req) => {
     if (forced === "claude") {
       const c = await runClaude(pickModel(body.type), userContent, noRecipeMessage);
       const valid = !!c.recipe && isValidRecipe(c.recipe);
+      if (c.recipe) normalizeCodex(c.recipe);
       await logAiCall(supabaseClient, task, pickModel(body.type), valid, Date.now() - started, { usage: c.usage });
       if (c.error) return json({ error: c.error });
       return json({ recipe: c.recipe, extracted_via: "ai", valid });
@@ -1405,6 +1432,7 @@ Deno.serve(async (req) => {
     if (groqEligible) {
       const g = await runGroq(userText);
       if (g.recipe && isValidRecipe(g.recipe)) {
+        normalizeCodex(g.recipe);
         await logAiCall(supabaseClient, task, GROQ.model, true, Date.now() - started, { usage: g.usage });
         return json({ recipe: g.recipe, extracted_via: "groq" });
       }

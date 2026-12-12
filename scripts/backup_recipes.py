@@ -139,9 +139,19 @@ def sb_request(method, path, body=None):
         return json.loads(raw) if raw else None
 
 
+# Added by supabase/sql/bar-codex-sc.sql (v2.4). Asked for separately so a backup
+# taken before that migration runs still works: the column just isn't there yet.
+OPTIONAL_RECIPE_COLS = ",codex_family"
+
+
 def fetch_recipes():
     # Paged like every other table: one request stops at 1,000 rows, silently.
-    return fetch_all("recipes", "name,id", select=SELECT_COLS) or []
+    try:
+        return fetch_all("recipes", "name,id", select=SELECT_COLS + OPTIONAL_RECIPE_COLS) or []
+    except urllib.error.HTTPError as e:
+        if e.code != 400:
+            raise
+        return fetch_all("recipes", "name,id", select=SELECT_COLS) or []
 
 
 def fetch_all(table, order, page=1000, select="*"):
@@ -241,7 +251,7 @@ def restore(path):
             row = {k: r.get(k) for k in (
                 "id", "user_id", "section", "name", "subtitle", "source", "tags",
                 "base_servings", "servings_label", "ingredients", "method",
-                "specs", "notes", "is_favorite", "created_at") if k in r}
+                "specs", "notes", "is_favorite", "created_at", "codex_family") if k in r}
         else:
             key = (str(r.get("name", "")).strip().lower(), r.get("section"))
             if key in have_keys:
@@ -250,7 +260,7 @@ def restore(path):
             row = {k: r.get(k) for k in (
                 "section", "name", "subtitle", "source", "tags", "base_servings",
                 "servings_label", "ingredients", "method", "specs", "notes",
-                "is_favorite") if k in r}
+                "is_favorite", "codex_family") if k in r}
             row["user_id"] = OWNER
             have_keys.add(key)              # dedupe within this file too
         to_insert.append(row)

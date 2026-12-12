@@ -144,6 +144,7 @@
     </div>
 
     <div class="controls" id="recipes-controls">
+      <div id="codex-bar" class="codex-bar" role="group" aria-label="Cocktail Codex family" hidden></div>
       <!-- Scope and tags sit together behind the 🏷 button: both answer "which
            recipes am I looking at", and neither is reached often enough to hold
            a permanent row above the list. Whatever is active always surfaces as
@@ -176,6 +177,7 @@
         <option value="name">A–Z</option>
         <option value="newest">Newest</option>
         <option value="oldest">Oldest</option>
+        <option id="sort-codex-opt" value="codex" hidden>By Codex</option>
       </select>
       <div class="result-row-actions">
         <div class="add-wrap">
@@ -316,6 +318,25 @@
             <div id="kroger-modality" class="diet-chips" role="group" aria-label="Pickup or delivery"></div>
           </label>
           <p id="kroger-prefs-status" class="auth-status" aria-live="polite"></p>
+        </div>
+
+        <div class="bar-prefs">
+          <p class="diet-prefs-h">Bar frameworks</p>
+          <p class="diet-prefs-sub">Optional ways to organize cocktails and your rum shelf. Off by default; turning one off never deletes your labels.</p>
+          <label class="bar-pref-toggle" for="pref-codex">
+            <input type="checkbox" id="pref-codex">
+            <span class="bar-pref-copy">
+              <strong>Cocktail Codex families</strong>
+              <small>Classify &amp; filter cocktails by the 6 Death &amp; Co root templates (Old-Fashioned, Martini, Daiquiri, Sidecar, Highball, Flip).</small>
+            </span>
+          </label>
+          <label class="bar-pref-toggle" for="pref-sc">
+            <input type="checkbox" id="pref-sc">
+            <span class="bar-pref-copy">
+              <strong>Smuggler’s Cove rum categories</strong>
+              <small>Label &amp; filter rums by Martin Cate’s styles (①–⑧ plus specialty cane) in Bottles and Bar &amp; Pantry.</small>
+            </span>
+          </label>
         </div>
 
         <div class="grocery-actions">
@@ -462,6 +483,7 @@
             <li><b>Keeps your shopping honest</b> — what's in stock is set aside on the grocery list and left out of your King Soopers cart</li>
             <li><b>Set dietary preferences</b> once and the generator honors them</li>
             <li><b>Expert scores</b> sit beside the bottles on your bar — tap one to see where it comes from</li>
+            <li><b>Optional Bar frameworks</b> in Account let you turn on <b>Cocktail Codex</b> cocktail families and <b>Smuggler’s Cove</b> rum categories</li>
           </ul>
         </section>
 
@@ -475,6 +497,7 @@
             <li><b>Add to my bar</b> straight from the score card, and <b>Make with it</b> lists your cocktails that use it</li>
             <li><b>Out of a bottle?</b> <b>+ List</b> puts it on your grocery list, from Your bottles or its score card</li>
             <li><b>Wrong bottle?</b> flags a bad match so it gets fixed</li>
+            <li><b>Smuggler’s Cove rums</b> (optional in Account) show circled styles ①–⑧, let you filter Best rated by rum style, and track what styles you’re missing</li>
           </ul>
         </section>
 
@@ -654,6 +677,16 @@
             <label class="tag-pick"><input type="checkbox" name="rf-tag" value="classic"><span>classic</span></label>
             <label class="tag-pick"><input type="checkbox" name="rf-tag" value="low-abv"><span>low-abv</span></label>
           </div>
+          <div id="rf-codex-group" class="tag-picker-group" hidden>
+            <span class="tag-picker-label">Cocktail Codex family</span>
+            <label class="tag-pick"><input type="radio" name="rf-codex" value="" checked><span>None</span></label>
+            <label class="tag-pick" title="Spirit + sugar + bitters"><input type="radio" name="rf-codex" value="old-fashioned"><span>Old-Fashioned</span></label>
+            <label class="tag-pick" title="Spirit + aromatized wine"><input type="radio" name="rf-codex" value="martini"><span>Martini</span></label>
+            <label class="tag-pick" title="Spirit + citrus + syrup"><input type="radio" name="rf-codex" value="daiquiri"><span>Daiquiri</span></label>
+            <label class="tag-pick" title="Spirit + citrus + liqueur"><input type="radio" name="rf-codex" value="sidecar"><span>Sidecar</span></label>
+            <label class="tag-pick" title="Spirit + sparkling mixer"><input type="radio" name="rf-codex" value="highball"><span>Highball</span></label>
+            <label class="tag-pick" title="Spirit + sweetener + egg or cream"><input type="radio" name="rf-codex" value="flip"><span>Flip</span></label>
+          </div>
           </div>
         </div>
 
@@ -793,6 +826,10 @@
         <input id="bt-add-name" class="search" type="text" required maxlength="200" autocomplete="off">
         <label class="bt-add-field" for="bt-add-cat">Category</label>
         <select id="bt-add-cat" class="search"></select>
+        <div id="bt-add-sc-wrap" class="bt-add-sc-wrap" hidden>
+          <label class="bt-add-field" for="bt-add-sc">Smuggler’s Cove style</label>
+          <select id="bt-add-sc" class="search"></select>
+        </div>
         <p class="bt-note">It goes on your bar in Bar &amp; Pantry, marked in stock.</p>
         <div class="bt-add-actions">
           <button type="button" id="bt-add-cancel" class="ghost-btn">Cancel</button>

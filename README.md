@@ -1486,6 +1486,43 @@ age/ABV/batch conflict; otherwise it becomes a new bottle (category guessed from
 the name). Medals are SFWSC's own tiers (Bronze 5.5 … Double Gold 8.5) at half
 weight. Pass `--url` for another year's PDF.
 
+## Bar frameworks: Cocktail Codex and Smuggler's Cove (v2.4)
+
+Two optional ways to organize the bar, each turned on per person in **Account →
+Bar frameworks** (both off by default; turning one off hides it but keeps the
+labels). The choice is stored in `profiles.bar_prefs`.
+
+- **Cocktail Codex families** (`recipes.codex_family`): each cocktail gets one of
+  Death & Co's six root templates (Old-Fashioned, Martini, Daiquiri, Sidecar,
+  Highball, Flip). Imports, generated drinks and coach revisions are classified
+  as they're made; the recipe form has a picker; the Bar list gets a family
+  filter, a "By Codex" sort, and **✨ Classify N** for your older cocktails (one
+  paid call per 100, counted against the 60-a-day ideas limit). A drink the
+  classifier can't place (a syrup, an infusion) is remembered on that device
+  and not sent again; set its family by hand if you like. Copies, the in-app
+  backup and `backup_recipes.py` all keep the family.
+- **Smuggler's Cove rum styles** (`spirit_products.rum_sc_category` for the
+  shared catalog, `inventory_items.rum_sc_category` for your own override):
+  categories ①–⑧ plus six unnumbered styles, grouped as "Specialty". Bottles →
+  Rum gets a style filter and a "Smuggler's Cove shelf" coverage strip; Bar &
+  Pantry gets a style menu per rum, whose first option is the catalog's style
+  (pick it to drop your own). Bottle lookups fill in a rum's style only when the
+  catalog has none.
+
+**Deploy order:** run `supabase/sql/bar-codex-sc.sql` first, then deploy
+`extract-recipe`, `generate-recipe`, `recipe-coach` and `research-bottle`, then
+push the app. Saving a recipe keeps working if the app goes out early (the save
+retries without the new column), but Bottles and the new filters need the SQL.
+
+**Backfilling the catalog and old cocktails (optional, from your Mac):**
+- `python3 scripts/ratings/classify_rum_sc.py` is free by default: it files
+  catalog rums by name rules only and writes `scripts/ratings/batches/rum_sc_review.csv`.
+  Add `--ai` to ask Haiku about the rest (paid), and `--apply` to save.
+- `python3 scripts/classify_codex.py --user-id <uuid>` works on one person's
+  cocktails only (other members' recipes are private). It's free until you add
+  `--ai` (paid, shows proposals) or `--apply` (paid, saves). Members can do the
+  same for themselves with ✨ Classify.
+
 ## Pair a drink
 
 On any kitchen recipe, **🍷 Pair a drink** asks whether you want a cocktail,

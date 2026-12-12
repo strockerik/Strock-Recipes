@@ -413,12 +413,19 @@ const REVIEW_SCHEMA = {
       properties: {
         canonical_name: { type: "string", description: "The bottle's full market name as a shopper would say it, e.g. 'Buffalo Trace Kentucky Straight Bourbon', 'Lagavulin 16 Year Old'." },
         category: { type: "string", enum: BAR_CATEGORIES, description: "The closest category from the fixed list." },
+        rum_sc_category: {
+          anyOf: [{
+            type: "string",
+            enum: ["1", "2", "3", "4", "5", "6", "7", "8", "pot_unaged", "pot_aged", "column_lightly_aged", "black_pot", "cane_other", "flavored"]
+          }, { type: "null" }],
+          description: "For category='rum' ONLY, its Smuggler's Cove rum category ('1' Pot Still Lightly Aged, '2' Blended Lightly Aged, '3' Blended Aged, '4' Column Still Aged, '5' Black Blended, '6' Black Blended Overproof, '7' Cane AOC Martinique Agricole Blanc, '8' Cane AOC Martinique Agricole Vieux, or unnumbered 'pot_unaged', 'pot_aged', 'column_lightly_aged', 'black_pot', 'cane_other', 'flavored'). ALWAYS null for non-rum bottles or if genuinely unknown."
+        },
         producer: { type: ["string", "null"], description: "Distillery or producer, or null if not stated." },
         country: { type: ["string", "null"] },
         age_years: { type: ["integer", "null"], description: "Age statement in years, or null for none." },
         abv: { type: ["number", "null"], description: "Alcohol by volume in percent (proof / 2), or null." }
       },
-      required: ["canonical_name", "category", "producer", "country", "age_years", "abv"]
+      required: ["canonical_name", "category", "rum_sc_category", "producer", "country", "age_years", "abv"]
     },
     reviews: {
       type: "array",
@@ -484,6 +491,7 @@ How to work, in every stage:
 - A letter grade (Drinkhacker grades A+ to F) is scale letter_grade, with the letter in grade — never converted to a number yourself.
 - A page reviewing several expressions (White, Dark, Pineapple) gives each its own grade in its own section: take THIS bottle's, and quote that line. A rating box on the page may belong to just one of them.
 - Prefer the named critics and competitions; record at most two other independent reviewers, the most recent.
+- If category is "rum", set bottle.rum_sc_category using Smuggler's Cove rules: "1" Pot Still Lightly Aged (e.g. Smith & Cross), "2" Blended Lightly Aged (Probitas, Appleton Signature), "3" Blended Aged (Appleton 12, El Dorado 12, Doorly's 12), "4" Column Still Aged (Bacardi 8, Flor de Caña 7/12), "5" Black Blended (Goslings Black Seal, Coruba), "6" Black Blended Overproof (Lemon Hart 151, O.F.T.D.), "7" Cane AOC Martinique Agricole Blanc, "8" Cane AOC Martinique Agricole Vieux; or unnumbered "pot_unaged" (Wray & Nephew Overproof), "pot_aged" (Hampden 8), "column_lightly_aged" (Bacardi Superior), "black_pot" (Hamilton Jamaican Pot Still Black), "cane_other" (Cachaça/Clairin/Barbancourt), "flavored" (spiced/pineapple). Set null for any non-rum.
 - Never guess a score. Nothing found is a valid, useful answer.`;
 
 // deno-lint-ignore no-explicit-any
@@ -502,8 +510,9 @@ function strictify(node: any): any {
   return node;
 }
 
+const RUM_SC_SET = new Set(["1", "2", "3", "4", "5", "6", "7", "8", "pot_unaged", "pot_aged", "column_lightly_aged", "black_pot", "cane_other", "flavored"]);
 type Research = {
-  bottle?: { canonical_name?: string; category?: string; producer?: string | null; country?: string | null; age_years?: number | null; abv?: number | null };
+  bottle?: { canonical_name?: string; category?: string; rum_sc_category?: string | null; producer?: string | null; country?: string | null; age_years?: number | null; abv?: number | null };
   reviews: FoundReview[];
   checks: FoundCheck[];
   resultUrls: Set<string>;
@@ -910,7 +919,14 @@ async function runLookup(admin: Db, lookupId: string, userId: string, name: stri
     }
     if (!kept.length) {
       if (pid) {
-        await admin.from("spirit_products").update({ researched_at: now }).eq("id", pid);
+        const sc = found.bottle?.category === "rum" && typeof found.bottle?.rum_sc_category === "string" && RUM_SC_SET.has(found.bottle.rum_sc_category)
+          ? found.bottle.rum_sc_category : null;
+        const patch: Record<string, unknown> = { researched_at: now };
+        if (sc) {
+          const { data: cur } = await admin.from("spirit_products").select("category,rum_sc_category").eq("id", pid).maybeSingle();
+          if (cur?.category === "rum" && !cur.rum_sc_category) patch.rum_sc_category = sc;
+        }
+        await admin.from("spirit_products").update(patch).eq("id", pid);
         if (checks.confirmed.length) await refreshScores(admin);   // a confirmation can lift a score's weight
         await finishLookup(admin, lookupId, { status: "found", product_id: pid, added: 0, detail });
       } else {
@@ -918,6 +934,8 @@ async function runLookup(admin: Db, lookupId: string, userId: string, name: stri
       }
       return;
     }
+    const foundSc = typeof found.bottle?.rum_sc_category === "string" && RUM_SC_SET.has(found.bottle.rum_sc_category)
+      ? found.bottle.rum_sc_category : null;
     if (!pid) {
       const b = found.bottle || {};
       const canonical = String(b.canonical_name || name).trim().slice(0, 200);
@@ -925,6 +943,7 @@ async function runLookup(admin: Db, lookupId: string, userId: string, name: stri
       const cat = BAR_CATEGORIES.includes(String(b.category)) ? b.category : guessCategory(canonical);
       const row = {
         canonical_name: canonical, name_norm: normName(canonical), category: cat,
+        rum_sc_category: cat === "rum" ? foundSc : null,
         producer: b.producer || null, country: b.country || (label.country as string) || null,
         age_years: b.age_years ?? attrs.age_years ?? want.age_years ?? null,
         abv: b.abv ?? attrs.abv ?? want.abv ?? null,
@@ -941,7 +960,12 @@ async function runLookup(admin: Db, lookupId: string, userId: string, name: stri
         pid = made.id;
       }
     } else {
-      await admin.from("spirit_products").update({ researched_at: now }).eq("id", pid);
+      const patch: Record<string, unknown> = { researched_at: now };
+      if (foundSc) {
+        const { data: cur } = await admin.from("spirit_products").select("category,rum_sc_category").eq("id", pid).maybeSingle();
+        if (cur?.category === "rum" && !cur.rum_sc_category) patch.rum_sc_category = foundSc;
+      }
+      await admin.from("spirit_products").update(patch).eq("id", pid);
     }
     // Every spelling seen points at the bottle, so the next scan matches at once.
     const aliasKeys = [...new Set([key, normName(found.bottle?.canonical_name || "")].filter((k) => k && k.length >= 2))];

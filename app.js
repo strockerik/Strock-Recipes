@@ -6,16 +6,18 @@
   // release ships (minor for features and fixes, e.g. 1.1; major for a big
   // change). It is a label for people, separate from the service worker's
   // cache VERSION in sw.js, which only needs bumping to retire old caches.
-  const APP_VERSION = "2.3.1";
+  const APP_VERSION = "2.4";
 
   // ---------- State ----------
   let section = "recipes"; // "recipes" | "cocktails"
   let viewMode = "recipes"; // "recipes" | "mealplan" | "bottles" (Bar tab only)
   let searchTerm = "";
   let activeTags = new Set();
+  let activeCodex = null;   // Cocktail Codex filter ("old-fashioned" | ... | "__none__" | null)
+  let rfCodexValue = null;  // form value kept even when Codex toggle is off, so AI classification survives save
   let favoritesOnly = false;
   let sharedOnly = false;     // mirrors favoritesOnly — alternate "view mode"
-  let sortMode = "name";      // list order: "name" (A–Z) | "newest" | "oldest"; persisted
+  let sortMode = "name";      // list order: "name" (A–Z) | "newest" | "oldest" | "codex"; persisted
   let profileNames = {};      // user_id -> display_name, for attribution
   const openItems = new Set(); // ids of expanded items
   const openShareIds = new Set(); // ids of items with their share panel expanded
@@ -57,6 +59,55 @@
   let invOutOnly = false; // inventory filter: show only out-of-stock items (resets each open)
   // Dietary preferences, stored on the profile row (cross-device); honored silently by the generator.
   let dietPrefs = { diets: [], allergies: [], avoid: [] };
+  // Optional Bar frameworks (profile-backed, both off by default).
+  let barPrefs = { cocktailCodex: false, smugglersCove: false };
+
+  // ---------- Bar framework taxonomies ----------
+  const CODEX_FAMILIES = [
+    { id: "old-fashioned", label: "Old-Fashioned", formula: "Spirit + sugar + bitters" },
+    { id: "martini",       label: "Martini",       formula: "Spirit + aromatized wine" },
+    { id: "daiquiri",      label: "Daiquiri",      formula: "Spirit + citrus + syrup" },
+    { id: "sidecar",       label: "Sidecar",       formula: "Spirit + citrus + liqueur" },
+    { id: "highball",      label: "Highball",      formula: "Spirit + sparkling mixer" },
+    { id: "flip",          label: "Flip",          formula: "Spirit + sweetener + egg or cream" }
+  ];
+  const CODEX_BY_ID = new Map(CODEX_FAMILIES.map((f) => [f.id, f]));
+
+  const SC_CATEGORIES = [
+    { id: "1", num: 1, badge: "①", short: "Pot Light",      full: "Pot Still Lightly Aged" },
+    { id: "2", num: 2, badge: "②", short: "Blend Light",    full: "Blended Lightly Aged" },
+    { id: "3", num: 3, badge: "③", short: "Blend Aged",     full: "Blended Aged" },
+    { id: "4", num: 4, badge: "④", short: "Column Aged",    full: "Column Still Aged" },
+    { id: "5", num: 5, badge: "⑤", short: "Black",          full: "Black Blended" },
+    { id: "6", num: 6, badge: "⑥", short: "Black OP",       full: "Black Blended Overproof" },
+    { id: "7", num: 7, badge: "⑦", short: "Agricole Blanc", full: "Cane AOC Martinique Agricole Blanc" },
+    { id: "8", num: 8, badge: "⑧", short: "Agricole Vieux", full: "Cane AOC Martinique Agricole Vieux" },
+    { id: "pot_unaged",          num: null, badge: "PU", short: "Pot Unaged",   full: "Pot Still Unaged" },
+    { id: "pot_aged",            num: null, badge: "PA", short: "Pot Aged",     full: "Pot Still Aged" },
+    { id: "column_lightly_aged", num: null, badge: "CL", short: "Column Light", full: "Column Still Lightly Aged" },
+    { id: "black_pot",           num: null, badge: "BP", short: "Black Pot",    full: "Black Pot Still" },
+    { id: "cane_other",          num: null, badge: "CA", short: "Other Cane",   full: "Other Cane / Cachaça / Clairin" },
+    { id: "flavored",            num: null, badge: "FL", short: "Flavored",     full: "Flavored / Spiced" }
+  ];
+  const SC_BY_ID = new Map(SC_CATEGORIES.map((c, idx) => [c.id, { ...c, order: idx }]));
+  const SC_UNNUMBERED_IDS = SC_CATEGORIES.filter((c) => c.num == null).map((c) => c.id);
+  const SC_STYLE_KEYWORDS = {
+    "1": /\b(?:pot still|jamaican|smith\s*&?\s*cross|high[- ]ester)\b/i,
+    "2": /\b(?:white rum|silver rum|light rum|lightly aged|blended lightly)\b/i,
+    "3": /\b(?:aged rum|gold rum|amber rum|barbados|appleton|demerara|el dorado)\b/i,
+    "4": /\b(?:spanish|column|añejo|anejo|bacardi|flor de caña|puert[oa] rican)\b/i,
+    "5": /\b(?:black rum|dark rum|gosling|coruba|black blended)\b/i,
+    "6": /\b(?:151|overproof|o\.f\.t\.d|lemon hart)\b/i,
+    "7": /\b(?:agricole blanc|rhum blanc|cane juice|rhum agricole|ti'?\s*punch)\b/i,
+    "8": /\b(?:agricole vieux|rhum vieux|aged agricole|martinique)\b/i,
+    "pot_unaged": /\b(?:wray\s*&?\s*nephew|overproof|white jamaican|unaged pot)\b/i,
+    "pot_aged": /\b(?:aged pot|jamaican rum|estate)\b/i,
+    "column_lightly_aged": /\b(?:white rum|silver rum|light rum|cuban|daiquiri)\b/i,
+    "black_pot": /\b(?:black rum|dark rum|pot still black|jamaican black)\b/i,
+    // Not a bare "cane": that would match the cane syrup in half the bar.
+    "cane_other": /\b(?:cachaca|cachaça|clairin|barbancourt|cane rum|cane spirit)\b/i,
+    "flavored": /\b(?:spiced|pineapple|coconut|flavored)\b/i
+  };
 
   // ---------- Per-user local persistence ----------
   // Namespaced by user id so two accounts on one device don't collide.
@@ -80,7 +131,7 @@
     seenIntro = loadLocal("seenIntro", false);
     seenHomeTip = loadLocal("seenHomeTip", false);
     planView = loadLocal("planView", "dinners");
-    sortMode = ["name", "newest", "oldest"].includes(loadLocal("sortMode", "name")) ? loadLocal("sortMode", "name") : "name";
+    sortMode = ["name", "newest", "oldest", "codex"].includes(loadLocal("sortMode", "name")) ? loadLocal("sortMode", "name") : "name";
     loadLocal("pantryKeep", []).forEach((k) => pantryKeep.add(k));
     groceryView = loadLocal("groceryView", "aisle") === "recipe" ? "recipe" : "aisle";
     // A metric household shouldn't have to re-tap Metric on every launch.
@@ -147,7 +198,9 @@
   const groceryTopBtn = $("#open-grocery-top");
   const groceryTopCountEl = $("#grocery-top-count");
   const toggleFiltersBtn = $("#toggle-filters");
+  const codexBarEl = $("#codex-bar");
   const sortSelect = $("#sort-by");
+  const sortCodexOpt = $("#sort-codex-opt");
   const toggleFavoritesBtn = $("#toggle-favorites");
   const toggleSharedBtn = $("#toggle-shared");
   const activeFiltersEl = $("#active-filters");
@@ -207,6 +260,7 @@
   const rfServingsLabel = $("#rf-servings-label");
   const rfTagsKitchen = $("#rf-tags-kitchen");
   const rfTagsBar = $("#rf-tags-bar");
+  const rfCodexGroup = $("#rf-codex-group");
   const rfNotes = $("#rf-notes");
   const rfIngredients = $("#rf-ingredients");
   const rfMethod = $("#rf-method");
@@ -230,6 +284,8 @@
   const btAddForm = $("#bt-add-form");
   const btAddName = $("#bt-add-name");
   const btAddCat = $("#bt-add-cat");
+  const btAddScWrap = $("#bt-add-sc-wrap");
+  const btAddSc = $("#bt-add-sc");
   const recipesControlsEl = $("#recipes-controls");
   const mealPlanView = $("#meal-plan-view");
   const scopeAllBtn = $("#scope-all");
@@ -274,6 +330,8 @@
   const dietAllergiesInput = $("#diet-allergies-input");
   const dietAvoidEl = $("#diet-avoid");
   const dietAvoidInput = $("#diet-avoid-input");
+  const prefCodexCb = $("#pref-codex");
+  const prefScCb = $("#pref-sc");
 
   // Bar & pantry inventory panel
   const openInventoryBtn = $("#open-inventory");
@@ -870,6 +928,7 @@
       subtitle: row.subtitle,
       source: row.source,
       tags,
+      codexFamily: row.section === "bar" && CODEX_BY_ID.has(row.codex_family) ? row.codex_family : null,
       baseServings: row.base_servings,
       servingsLabel: row.servings_label,
       createdAt: row.created_at || null, // drives the newest/oldest sort
@@ -890,9 +949,11 @@
     // Precompute the lowercased search haystack once at load, so filtering on
     // each keystroke is a plain substring test rather than rebuilding this
     // string per recipe per keypress.
+    const codexInfo = it.codexFamily ? CODEX_BY_ID.get(it.codexFamily) : null;
     it.searchHay = [
       it.name, it.subtitle || "", it.source || "",
       tags.join(" "),
+      codexInfo ? codexInfo.label : "",
       ingredients.map((i) => i.item).join(" ")
     ].join(" ").toLowerCase();
     return it;
@@ -933,10 +994,16 @@
   // One read of your own profile row serves all three settings (diet, grocery,
   // King Soopers); startup used to read the same row three times. Each loader
   // still works on its own, reading the row itself when not handed one.
-  function loadMyPrefsRow() {
-    if (!session) return Promise.resolve({ data: null, error: null });
-    return supabaseClient.from("profiles")
-      .select("diet_prefs, grocery_prefs, kroger_prefs").eq("id", session.user.id).single();
+  async function loadMyPrefsRow() {
+    if (!session) return { data: null, error: null };
+    const res = await supabaseClient.from("profiles")
+      .select("diet_prefs, grocery_prefs, kroger_prefs, bar_prefs").eq("id", session.user.id).single();
+    // If bar_prefs column isn't deployed yet, fall back so existing prefs never fail.
+    if (res.error) {
+      return supabaseClient.from("profiles")
+        .select("diet_prefs, grocery_prefs, kroger_prefs").eq("id", session.user.id).single();
+    }
+    return res;
   }
   async function loadMyDietPrefs(rowPromise) {
     if (!session) { dietPrefs = { diets: [], allergies: [], avoid: [] }; return; }
@@ -1009,9 +1076,37 @@
     if (error) toast("Couldn’t save King Soopers settings — try again.", true);
   }
 
+  // ---------- Bar framework preferences (opt-in, cross-device) ----------
+  function normalizeBarPrefs(raw) {
+    return {
+      cocktailCodex: !!raw?.cocktailCodex,
+      smugglersCove: !!raw?.smugglersCove
+    };
+  }
+  async function loadMyBarPrefs(rowPromise) {
+    if (!session) { barPrefs = normalizeBarPrefs(null); return; }
+    const { data, error } = await (rowPromise || loadMyPrefsRow());
+    barPrefs = error ? normalizeBarPrefs(null) : normalizeBarPrefs(data?.bar_prefs);
+  }
+  async function saveBarPrefs() {
+    if (!session) return;
+    await ensureProfile();
+    const { error } = await supabaseClient.from("profiles")
+      .upsert({ id: session.user.id, bar_prefs: barPrefs }, { onConflict: "id" });
+    if (error) toast("Couldn’t save bar framework settings — try again.", true);
+  }
+  function renderBarPrefs() {
+    if (prefCodexCb) prefCodexCb.checked = !!barPrefs.cocktailCodex;
+    if (prefScCb) prefScCb.checked = !!barPrefs.smugglersCove;
+  }
+
   // ---------- Bar & pantry inventory (Supabase-backed) ----------
   function mapInventoryRow(r) {
-    return { id: r.id, section: r.section, category: r.category, name: r.name, status: r.status, product_id: r.product_id || null };
+    return {
+      id: r.id, section: r.section, category: r.category, name: r.name, status: r.status,
+      product_id: r.product_id || null,
+      rum_sc_category: SC_BY_ID.has(r.rum_sc_category) ? r.rum_sc_category : null
+    };
   }
   async function loadInventory() {
     if (!session) { inventory = []; return; }
@@ -1033,10 +1128,11 @@
   // Returns the new item (or null). A bar bottle from the score card arrives
   // already linked to its catalog entry; one typed in by hand is linked when
   // its name is a clear catalog match (linkInventoryToCatalog).
-  async function addInventoryItem({ section: sec, category, name, status, product_id }) {
+  async function addInventoryItem({ section: sec, category, name, status, product_id, rum_sc_category }) {
     if (!session) { toast("You've been signed out — sign in again."); return null; }
     const row = { section: sec, category: category || null, name: name || null, status: status || "in" };
     if (product_id) row.product_id = product_id;
+    if (sec === "bar" && category === "rum" && SC_BY_ID.has(rum_sc_category)) row.rum_sc_category = rum_sc_category;
     const { data, error } = await supabaseClient
       .from("inventory_items").insert(row).select().single();
     if (error) { toastError("Couldn\u2019t add that", error); return null; }
@@ -1055,6 +1151,23 @@
     renderInventoryPanel();
     const { error } = await supabaseClient.from("inventory_items").update({ status }).eq("id", id);
     if (error) { item.status = prev; renderInventoryPanel(); toastError("Couldn\u2019t update that", error); }
+  }
+  async function updateInventoryRumSc(id, scVal) {
+    const item = inventory.find((i) => i.id === id);
+    if (!item) return;
+    const next = SC_BY_ID.has(scVal) ? scVal : null;
+    const prev = item.rum_sc_category;
+    if (prev === next) return;
+    item.rum_sc_category = next; // optimistic
+    renderInventoryPanel();
+    renderBottlesMine();
+    const { error } = await supabaseClient.from("inventory_items").update({ rum_sc_category: next }).eq("id", id);
+    if (error) {
+      item.rum_sc_category = prev;
+      renderInventoryPanel();
+      renderBottlesMine();
+      toastError("Couldn\u2019t save that rum style", error);
+    }
   }
   async function removeInventoryItem(id) {
     const { error } = await supabaseClient.from("inventory_items").delete().eq("id", id);
@@ -1178,9 +1291,20 @@
     }
   }
 
+  function syncSortOptions() {
+    const showCodex = section === "cocktails" && !!barPrefs.cocktailCodex;
+    if (sortCodexOpt) {
+      sortCodexOpt.hidden = !showCodex;
+      sortCodexOpt.disabled = !showCodex;
+    }
+    const visibleSort = sortMode === "codex" && !showCodex ? "name" : sortMode;
+    if (sortSelect.value !== visibleSort) sortSelect.value = visibleSort;
+  }
+
   // Re-render every view that depends on data / filters / basket state.
   function refreshViews() {
-    if (sortSelect.value !== sortMode) sortSelect.value = sortMode; // restore the saved order
+    syncSortOptions();
+    renderCodexBar();
     renderTagFilters();
     renderActiveFilters();
     renderList();
@@ -1245,6 +1369,7 @@
     const groceryPromise = loadGroceryList();
     const groceryPrefsPromise = loadMyGroceryPrefs(prefsRowPromise);
     const krogerPrefsPromise = loadMyKrogerPrefs(prefsRowPromise);
+    const barPrefsPromise = loadMyBarPrefs(prefsRowPromise);
     // The meal plan used to load only when its tab was opened, which meant the
     // tab's badge was wrong until you went looking — and we now decide whether
     // to show that tab at all from this data, so it has to be here.
@@ -1261,7 +1386,7 @@
       // mark them handled so a failure in one can't surface as an unhandled
       // rejection against the window.
       [profilesPromise, inventoryPromise, dietPrefsPromise, groceryPromise,
-       groceryPrefsPromise, krogerPrefsPromise, mealPlanPromise, sharesPromise]
+       groceryPrefsPromise, krogerPrefsPromise, barPrefsPromise, mealPlanPromise, sharesPromise]
         .forEach((pr) => { if (pr && pr.catch) pr.catch(() => {}); });
       // Not the same thing as an empty book: renderList paints a failure state
       // with a Try again button rather than the first-run invitation.
@@ -1297,6 +1422,7 @@
     await groceryPromise;
     await groceryPrefsPromise;
     await krogerPrefsPromise;
+    await barPrefsPromise;
     await mealPlanPromise;
 
     // Note: we deliberately do NOT blanket-clear basket / activeTags / openItems
@@ -1346,6 +1472,8 @@
     sharesByRecipe = {};
     byId = {};
     activeTags.clear();
+    activeCodex = null;
+    rfCodexValue = null;
     openItems.clear();
     openShareIds.clear();
     basket.clear();
@@ -1366,9 +1494,12 @@
     inventory = [];
     collapsedInvCats = new Set();
     bottles.owned = new Map();
+    bottles.ownedMeta = new Map();
+    bottles.scFilter = "all";
     bottlesInvalidate();
     if (bottlesView) { bottlesView.innerHTML = ""; delete bottlesView.dataset.built; }
     dietPrefs = { diets: [], allergies: [], avoid: [] };
+    barPrefs = { cocktailCodex: false, smugglersCove: false };
     mealPlan = [];
     mealPlanTray.clear();
     closePlaceSheet();
@@ -1802,6 +1933,7 @@
     accountHouseholdInput.value = householdServings || "";
     renderDietPrefs();
     renderKrogerPrefs();
+    renderBarPrefs();
     accountPanel.hidden = false;
   }
   accountBtn.addEventListener("click", () => openAccountPanel("menu"));
@@ -1916,6 +2048,19 @@
     saveDietPrefs();
   }));
 
+  function onBarPrefChange() {
+    barPrefs.cocktailCodex = !!(prefCodexCb && prefCodexCb.checked);
+    barPrefs.smugglersCove = !!(prefScCb && prefScCb.checked);
+    if (!barPrefs.cocktailCodex) activeCodex = null;
+    if (!barPrefs.smugglersCove) bottles.scFilter = "all";
+    saveBarPrefs();
+    refreshViews();
+    if (!bottlesView.hidden) renderBottlesView();
+    if (!inventoryPanel.hidden) renderInventoryPanel();
+  }
+  if (prefCodexCb) prefCodexCb.addEventListener("change", onBarPrefChange);
+  if (prefScCb) prefScCb.addEventListener("change", onBarPrefChange);
+
   // ---------- Bar & pantry inventory UI ----------
   const invCap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : "");
   // Text sent to the generator for one inventory item: bar items lead with the
@@ -1924,7 +2069,11 @@
   // ("Tanqueray" -> "gin"). Pantry items are just their name.
   function genIngredientText(item) {
     if (item.section === "bar") {
-      return item.name ? `${invCap(item.category)} (${item.name})` : invCap(item.category);
+      const scId = barPrefs.smugglersCove && item.category === "rum" ? effectiveRumSc(item) : null;
+      const sc = scId ? SC_BY_ID.get(scId) : null;
+      const scNote = sc ? ` — SC ${sc.badge} ${sc.full}` : "";
+      if (item.name) return `${invCap(item.category)} (${item.name}${scNote})`;
+      return sc ? `${invCap(item.category)} (${sc.full})` : invCap(item.category);
     }
     return item.name || invCap(item.category);
   }
@@ -2016,8 +2165,27 @@
     const cats = Object.keys(groups).sort((a, b) =>
       (invSection === "bar" ? invCap(a) : a).localeCompare(invSection === "bar" ? invCap(b) : b)
     );
+    // The first option means "no style of my own": the catalog's, if it has one.
+    // The menu shows the bottle's OWN choice, so picking that option really does
+    // go back to the catalog's style instead of silently doing nothing.
+    const scSelectOptions = (item) => {
+      const own = item.rum_sc_category;
+      const meta = item.product_id && bottles.ownedMeta.get(item.product_id);
+      const fromCatalog = meta && SC_BY_ID.get(meta.rum_sc_category);
+      const first = fromCatalog ? `Catalog: ${fromCatalog.badge} ${esc(fromCatalog.short)}` : "SC?";
+      return `<option value=""${own ? "" : " selected"}>${first}</option>` + SC_CATEGORIES.map((c) =>
+        `<option value="${c.id}"${own === c.id ? " selected" : ""}>${c.badge} ${esc(c.short)}</option>`
+      ).join("");
+    };
+    const invSortBySc = (a, b) => {
+      const sa = SC_BY_ID.get(effectiveRumSc(a))?.order ?? 99;
+      const sb = SC_BY_ID.get(effectiveRumSc(b))?.order ?? 99;
+      return (sa - sb) || (a.name || "").localeCompare(b.name || "");
+    };
     inventoryContent.innerHTML = cats.map((cat) => {
-      const rows = groups[cat].slice().sort((a, b) => (a.name || "").localeCompare(b.name || "")).map((i) => {
+      const showSc = invSection === "bar" && barPrefs.smugglersCove && cat === "rum";
+      const ordered = showSc ? groups[cat].slice().sort(invSortBySc) : groups[cat].slice().sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+      const rows = ordered.map((i) => {
         const label = i.name
           ? (invSection === "bar" ? `${esc(invCap(i.category))} — ${esc(i.name)}` : esc(i.name))
           : esc(invCap(i.category));
@@ -2031,8 +2199,12 @@
         const scoreChip = owned
           ? `<button type="button" class="inv-score" data-inv-score="${esc(i.product_id)}" aria-label="Expert score ${scoreText(owned.score_10)} out of 10 for ${esc(i.name || "")} — see where it comes from">${scoreText(owned.score_10)}</button>`
           : "";
+        const scSel = showSc
+          ? `<select class="inv-sc-select${effectiveRumSc(i) ? " is-set" : ""}" data-inv-sc="${esc(i.id)}" title="Smuggler’s Cove rum style" aria-label="Smuggler’s Cove style for ${esc(i.name || "rum")}">${scSelectOptions(i)}</select>`
+          : "";
         return `<li class="inv-row">
           <span class="inv-row-name">${label}</span>
+          ${scSel}
           ${scoreChip}
           <span class="inv-status">${statusBtns}</span>
           ${restock}
@@ -2101,6 +2273,10 @@
     if (guess) invCategorySelect.value = guess;
   });
   invCategorySelect.addEventListener("change", () => { invCatTouched = true; });
+  inventoryContent.addEventListener("change", (e) => {
+    const scSel = e.target.closest("[data-inv-sc]");
+    if (scSel) updateInventoryRumSc(scSel.dataset.invSc, scSel.value);
+  });
   inventoryContent.addEventListener("click", (e) => {
     const scoreBtn = e.target.closest("[data-inv-score]");
     if (scoreBtn) { if (openBottlePanel()) { btToken++; btShowResult(scoreBtn.dataset.invScore, null, false); } return; }
@@ -2227,7 +2403,29 @@
     ["rum", "Rum", ["rum"]], ["agave", "Agave", ["tequila", "mezcal"]], ["gin", "Gin", ["gin"]],
     ["liqueur", "Liqueur", ["liqueur"]], ["amaro", "Amaro", ["amaro"]]
   ];
-  const bottles = { filter: "all", list: null, best: new Map(), total: null, owned: new Map(), sources: null, linkTried: new Set() };
+  const bottles = { filter: "all", scFilter: "all", list: null, best: new Map(), total: null, owned: new Map(), ownedMeta: new Map(), sources: null, linkTried: new Set() };
+  function effectiveRumSc(item) {
+    if (!item || item.category !== "rum") return null;
+    if (item.rum_sc_category && SC_BY_ID.has(item.rum_sc_category)) return item.rum_sc_category;
+    const meta = item.product_id && bottles.ownedMeta.get(item.product_id);
+    return meta && SC_BY_ID.has(meta.rum_sc_category) ? meta.rum_sc_category : null;
+  }
+  const SC_FILTERS = [
+    ["all", "All rums"],
+    ...SC_CATEGORIES.filter((c) => c.num != null).map((c) => [c.id, `${c.badge} ${c.short}`]),
+    ["specialty", "Specialty"]
+  ];
+  function scMatchesFilter(scId, filter) {
+    if (!filter || filter === "all") return true;
+    if (filter === "specialty") return SC_UNNUMBERED_IDS.includes(scId);
+    return scId === filter;
+  }
+  function scBadgeHtml(scId, titleExtra) {
+    const info = SC_BY_ID.get(scId);
+    if (!info) return "";
+    const tip = titleExtra ? `${info.full} (${titleExtra})` : info.full;
+    return `<span class="sc-badge${info.num == null ? " is-spec" : ""}" title="${esc(tip)}" aria-label="${esc(info.full)}">${info.badge}</span>`;
+  }
   const pendingLookups = new Map();          // lookup id -> what was being looked up
   let btToken = 0;                           // bumped on close / new action: stale replies are ignored
   let btScreen = { name: "start", lookupId: null };
@@ -2244,7 +2442,7 @@
     const out = new Map();
     for (let i = 0; i < want.length; i += 100) {
       const { data, error } = await supabaseClient.from("spirit_consensus")
-        .select("product_id,canonical_name,category,n_reviews,n_sources,score_10,confidence")
+        .select("product_id,canonical_name,category,rum_sc_category,n_reviews,n_sources,score_10,confidence")
         .in("product_id", want.slice(i, i + 100));
       if (error) { console.error("Couldn't load bottle scores:", error.message); continue; }
       (data || []).forEach((r) => out.set(r.product_id, r));
@@ -2257,11 +2455,25 @@
     bottles.sources = new Map((data || []).map((s) => [s.id, s]));
     return bottles.sources;
   }
-  // Bar bottles linked to the catalog get their score beside them in Bar & Pantry.
+  async function btMetaFor(ids) {
+    const want = [...new Set(ids.filter(Boolean))];
+    const out = new Map();
+    for (let i = 0; i < want.length; i += 100) {
+      const { data, error } = await supabaseClient.from("spirit_products")
+        .select("id,category,rum_sc_category")
+        .in("id", want.slice(i, i + 100));
+      if (error) continue;
+      (data || []).forEach((r) => out.set(r.id, r));
+    }
+    return out;
+  }
+  // Bar bottles linked to the catalog get their score + Smuggler's Cove style beside them.
   async function loadOwnedScores() {
     const ids = inventory.filter((i) => i.section === "bar" && i.product_id).map((i) => i.product_id);
-    if (!ids.length) { bottles.owned = new Map(); renderBottlesMine(); return; }
-    bottles.owned = await btScoresFor(ids);
+    if (!ids.length) { bottles.owned = new Map(); bottles.ownedMeta = new Map(); renderBottlesMine(); return; }
+    const [scores, meta] = await Promise.all([btScoresFor(ids), btMetaFor(ids)]);
+    bottles.owned = scores;
+    bottles.ownedMeta = meta;
     if (!inventoryPanel.hidden) renderInventoryPanel();
     renderBottlesMine();
   }
@@ -2301,6 +2513,8 @@
         <div class="bt-filter" role="group" aria-label="Category">
           ${BT_FILTERS.map(([id, label]) => `<button type="button" class="bt-chip" data-bt-filter="${id}" aria-pressed="false">${label}</button>`).join("")}
         </div>
+        <div id="bt-sc-filter" class="bt-sc-filter" role="group" aria-label="Smuggler’s Cove rum style" hidden></div>
+        <div id="bt-sc-coverage" class="bt-sc-coverage" hidden></div>
         <div class="bt-best-head">
           <h2 class="sr-only" id="bt-list-title">Best rated</h2>
           <div class="bt-lists" role="group" aria-label="Which bottles">
@@ -2317,12 +2531,46 @@
     }
     if (!bottles.list) bottles.list = loadLocal("bottleList", "mine") === "best" ? "best" : "mine";
     const mine = bottles.list === "mine";
+    const showSc = !!barPrefs.smugglersCove && bottles.filter === "rum";
+    if (!showSc && bottles.scFilter !== "all") bottles.scFilter = "all";
     bottlesView.querySelectorAll("[data-bt-filter]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.btFilter === bottles.filter)));
+    const scFilterEl = $("#bt-sc-filter");
+    if (scFilterEl) {
+      scFilterEl.hidden = !showSc;
+      if (showSc) {
+        scFilterEl.innerHTML = SC_FILTERS.map(([id, label]) =>
+          `<button type="button" class="bt-chip bt-sc-chip" data-bt-sc-filter="${id}" aria-pressed="${bottles.scFilter === id}">${esc(label)}</button>`
+        ).join("");
+      }
+    }
     bottlesView.querySelectorAll("[data-bt-list]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.btList === bottles.list)));
     $("#bt-list-title").textContent = mine ? "Your bottles" : "Best rated";
     $("#bt-mine").hidden = !mine; $("#bt-mine-foot").hidden = !mine;
     $("#bt-best").hidden = mine; $("#bt-best-foot").hidden = mine;
+    if (!showSc || !mine) { const cov = $("#bt-sc-coverage"); if (cov) cov.hidden = true; }
     if (mine) renderBottlesMine(); else renderBottlesBest();
+  }
+  function renderScCoverage() {
+    const covEl = $("#bt-sc-coverage");
+    if (!covEl) return;
+    if (!barPrefs.smugglersCove || bottles.filter !== "rum" || bottles.list !== "mine") {
+      covEl.hidden = true;
+      return;
+    }
+    const inStockNums = new Set(
+      inventory
+        .filter((i) => i.section === "bar" && i.category === "rum" && i.status === "in")
+        .map((i) => effectiveRumSc(i))
+        .filter((sc) => sc && Number(sc) >= 1 && Number(sc) <= 8)
+    );
+    const numbered = SC_CATEGORIES.filter((c) => c.num != null);
+    covEl.hidden = false;
+    covEl.innerHTML =
+      `<span class="bt-sc-cov-label">Smuggler’s Cove shelf · ${inStockNums.size}/8 in stock</span>` +
+      `<div class="bt-sc-cov-pills">${numbered.map((c) => {
+        const have = inStockNums.has(c.id);
+        return `<button type="button" class="bt-sc-cov-pill${have ? " is-have" : ""}${bottles.scFilter === c.id ? " is-active" : ""}" data-bt-cov="${c.id}" data-have="${have ? "1" : "0"}" title="${esc(c.badge + " " + c.full + (have ? " — in stock (tap to filter)" : " — missing (tap to browse Best rated)"))}">${c.badge} ${esc(c.short)}</button>`;
+      }).join("")}</div>`;
   }
   // Your bottles: the bar's bottles (not mixers), scored ones first and the
   // ones you're out of last, each with "+ List" so the restock is one tap.
@@ -2330,16 +2578,19 @@
   function renderBottlesMine() {
     const listEl3 = $("#bt-mine");
     if (!listEl3 || bottlesView.hidden || bottles.list !== "mine") return;
+    renderScCoverage();
     const cats = (BT_FILTERS.find((f) => f[0] === bottles.filter) || [])[2];
     const bar = inventory.filter((i) => i.section === "bar" && i.name && i.category !== "mixer");
-    const rows = bar.filter((i) => !cats || cats.includes(i.category))
-      .map((i) => ({ item: i, s: (i.product_id && bottles.owned.get(i.product_id)) || null }))
+    const useSc = barPrefs.smugglersCove && bottles.filter === "rum" && bottles.scFilter !== "all";
+    const rows = bar
+      .filter((i) => (!cats || cats.includes(i.category)) && (!useSc || scMatchesFilter(effectiveRumSc(i), bottles.scFilter)))
+      .map((i) => ({ item: i, sc: effectiveRumSc(i), s: (i.product_id && bottles.owned.get(i.product_id)) || null }))
       .sort((a, b) => ((a.item.status === "out") - (b.item.status === "out")) ||
         ((b.s ? Number(b.s.score_10) : -1) - (a.s ? Number(a.s.score_10) : -1)) || a.item.name.localeCompare(b.item.name));
     const scored = rows.filter((r) => r.s).length;
     $("#bt-total").textContent = rows.length ? `${rows.length} bottle${rows.length === 1 ? "" : "s"} · ${scored} scored` : "";
     listEl3.innerHTML = rows.length ? rows.map(btMineRowHtml).join("")
-      : `<li class="bt-empty">${bar.length ? "None of your bottles in this category." : "No bottles on your bar yet — add one from a score card, or in Bar &amp; Pantry."}</li>`;
+      : `<li class="bt-empty">${bar.length ? "None of your bottles match this filter." : "No bottles on your bar yet — add one from a score card, or in Bar &amp; Pantry."}</li>`;
   }
   const reviewsWord = (n) => `based on ${n} review${n === 1 ? "" : "s"}`;
   // Already on the grocery list as this bottle's restock?
@@ -2349,26 +2600,28 @@
     return `<button type="button" class="list-btn bt-restock${on ? " is-on" : ""}" data-bt-restock="${esc(item.id)}" aria-pressed="${on}"${on ? " disabled" : ""}>` +
       `${on ? "\u2713 On list" : "+ List"}<span class="sr-only">: ${esc(item.name)}</span></button>`;
   }
-  function btMineRowHtml({ item, s }) {
+  function btMineRowHtml({ item, sc, s }) {
     const cat = invCap(item.category || "other");
     const out = item.status === "out";
     const restock = out ? btRestockBtnHtml(item) : "";
+    const scInfo = barPrefs.smugglersCove && item.category === "rum" && sc ? SC_BY_ID.get(sc) : null;
+    const scBadge = scInfo ? scBadgeHtml(sc) : "";
     if (s) {
-      const meta = [cat, out ? "out" : reviewsWord(s.n_reviews)].join(" · ");
+      const meta = [cat, scInfo ? scInfo.short : "", out ? "out" : reviewsWord(s.n_reviews)].filter(Boolean).join(" · ");
       return `<li class="bt-mine-li${out ? " is-out" : ""}"><button type="button" class="bt-row" data-bt-product="${esc(item.product_id)}">
         <span class="bt-score" aria-hidden="true">${scoreText(s.score_10)}</span>
-        <span class="bt-row-main"><span class="bt-row-name">${esc(item.name)}</span><span class="bt-row-meta">${esc(meta)}</span></span>
+        <span class="bt-row-main"><span class="bt-row-name">${scBadge}${esc(item.name)}</span><span class="bt-row-meta">${esc(meta)}</span></span>
         <span class="sr-only">Score ${scoreText(s.score_10)} out of 10</span>
       </button>${restock}</li>`;
     }
     // In the catalog with no reviews yet → its card (which offers a lookup);
     // not in the catalog → a free catalog search for the name.
     const attr = item.product_id ? `data-bt-product="${esc(item.product_id)}"` : `data-bt-find="${esc(item.name)}"`;
-    const meta = out ? `${cat} · out`
-      : item.product_id ? `${cat} · No scores yet` : `${cat} · Not in the catalog yet — tap to look it up`;
+    const meta = [cat, scInfo ? scInfo.short : "", out ? "out"
+      : item.product_id ? "No scores yet" : "Not in the catalog yet — tap to look it up"].filter(Boolean).join(" · ");
     return `<li class="bt-mine-li${out ? " is-out" : ""}"><button type="button" class="bt-row" ${attr}>
       <span class="bt-score is-none" aria-hidden="true">–</span>
-      <span class="bt-row-main"><span class="bt-row-name">${esc(item.name)}</span><span class="bt-row-meta">${esc(meta)}</span></span>
+      <span class="bt-row-main"><span class="bt-row-name">${scBadge}${esc(item.name)}</span><span class="bt-row-meta">${esc(meta)}</span></span>
     </button>${restock}</li>`;
   }
   async function renderBottlesBest() {
@@ -2376,7 +2629,9 @@
     const totalEl = $("#bt-total");
     if (!listEl2) return;
     const filter = bottles.filter;
-    if (!bottles.best.has(filter)) {
+    const scFilter = filter === "rum" && barPrefs.smugglersCove ? bottles.scFilter : "all";
+    const cacheKey = `${filter}:${scFilter}`;
+    if (!bottles.best.has(cacheKey)) {
       listEl2.innerHTML = `<li class="bt-empty">Loading…</li>`;
       const cats = (BT_FILTERS.find((f) => f[0] === filter) || [])[2];
       // Medium or high confidence only (two or more reviews): a bottle known from a
@@ -2384,33 +2639,38 @@
       // thousands of them. They still have a score when looked up, and join the
       // list once a second review arrives.
       let query = supabaseClient.from("spirit_consensus")
-        .select("product_id,canonical_name,category,n_reviews,n_sources,score_10,confidence,rank_score")
+        .select("product_id,canonical_name,category,rum_sc_category,n_reviews,n_sources,score_10,confidence,rank_score")
         .in("confidence", ["medium", "high"])
         .order("rank_score", { ascending: false }).limit(60);
       if (cats) query = query.in("category", cats);
+      if (scFilter === "specialty") query = query.in("rum_sc_category", SC_UNNUMBERED_IDS);
+      else if (scFilter !== "all") query = query.eq("rum_sc_category", scFilter);
       const { data, error } = await query;
       if (error) {
         console.error("Couldn't load the bottle catalog:", error.message);
         if (filter === bottles.filter) listEl2.innerHTML = `<li class="bt-empty">Couldn’t load the catalog — check your connection and try again.</li>`;
         return;
       }
-      bottles.best.set(filter, data || []);
+      bottles.best.set(cacheKey, data || []);
     }
     if (bottles.total == null) {
       const { count } = await supabaseClient.from("spirit_consensus").select("product_id", { count: "exact", head: true });
       bottles.total = count ?? null;
     }
-    if (filter !== bottles.filter || bottles.list !== "best") return;    // the filter or list changed while loading
+    const curKey = `${bottles.filter}:${bottles.filter === "rum" && barPrefs.smugglersCove ? bottles.scFilter : "all"}`;
+    if (curKey !== cacheKey || bottles.list !== "best") return;    // the filter or list changed while loading
     if (totalEl) totalEl.textContent = bottles.total != null ? `${bottles.total.toLocaleString()} bottles scored` : "";
-    const rows = bottles.best.get(filter);
+    const rows = bottles.best.get(cacheKey);
     listEl2.innerHTML = rows.length ? rows.map(btRowHtml).join("")
       : `<li class="bt-empty">No well-reviewed bottles here yet — look one up to add its reviews.</li>`;
   }
   function btRowHtml(r) {
-    const meta = [invCap(r.category || "other"), reviewsWord(r.n_reviews)].join(" · ");
+    const scInfo = barPrefs.smugglersCove && r.category === "rum" && r.rum_sc_category ? SC_BY_ID.get(r.rum_sc_category) : null;
+    const scBadge = scInfo ? scBadgeHtml(r.rum_sc_category) : "";
+    const meta = [invCap(r.category || "other"), scInfo ? scInfo.short : "", reviewsWord(r.n_reviews)].filter(Boolean).join(" · ");
     return `<li><button type="button" class="bt-row" data-bt-product="${esc(r.product_id)}">
       <span class="bt-score" aria-hidden="true">${scoreText(r.score_10)}</span>
-      <span class="bt-row-main"><span class="bt-row-name">${esc(r.canonical_name)}</span><span class="bt-row-meta">${esc(meta)}</span></span>
+      <span class="bt-row-main"><span class="bt-row-name">${scBadge}${esc(r.canonical_name)}</span><span class="bt-row-meta">${esc(meta)}</span></span>
       ${ownedProduct(r.product_id) ? `<span class="bt-own">In your bar</span>` : ""}
       <span class="sr-only">Score ${scoreText(r.score_10)} out of 10</span>
     </button></li>`;
@@ -2563,7 +2823,7 @@
     }
     renderBtBusy("Loading the score…");
     const [prodRes, consRes, revRes, sources, comRes] = await Promise.all([
-      supabaseClient.from("spirit_products").select("id,canonical_name,category,producer,country,age_years,abv,researched_at").eq("id", pid).maybeSingle(),
+      supabaseClient.from("spirit_products").select("id,canonical_name,category,rum_sc_category,producer,country,age_years,abv,researched_at").eq("id", pid).maybeSingle(),
       supabaseClient.from("spirit_consensus").select("product_id,n_reviews,n_sources,score_10,confidence").eq("product_id", pid).maybeSingle(),
       supabaseClient.from("spirit_reviews").select("id,source_id,score_raw,score_10,medal,review_year,url,reviewer,origin,verified").eq("product_id", pid),
       btSources(),
@@ -2638,8 +2898,13 @@
       : opts.verify ? `<p class="bt-check" id="bt-check" role="status"><span class="spinner" aria-hidden="true"></span> Checking for newer reviews…</p>`
       : `<p class="bt-check" id="bt-check">Last checked: ${prod.researched_at ? esc(btAgo(prod.researched_at)) : "never"}.
           <button type="button" class="link-inline" data-bt="verify">Check for newer reviews</button></p>`;
-    const facts = [invCap(prod.category && prod.category !== "other" ? prod.category : ""), prod.producer,
-      prod.age_years ? `${prod.age_years} years` : "", prod.abv ? `${Number(prod.abv).toString()}% ABV` : ""].filter(Boolean).join(" · ");
+    const scInfo = barPrefs.smugglersCove && prod.category === "rum" && prod.rum_sc_category ? SC_BY_ID.get(prod.rum_sc_category) : null;
+    const facts = [
+      invCap(prod.category && prod.category !== "other" ? prod.category : ""),
+      scInfo ? `SC ${scInfo.badge} ${scInfo.full}` : "",
+      prod.producer,
+      prod.age_years ? `${prod.age_years} years` : "", prod.abv ? `${Number(prod.abv).toString()}% ABV` : ""
+    ].filter(Boolean).join(" · ");
     const owned = ownedProduct(prod.id);
     const outItem = owned ? inventory.find((i) => i.section === "bar" && i.product_id === prod.id && i.status === "out") : null;
     const makes = barRecipesFor(prod);
@@ -2710,12 +2975,14 @@
     const short = words.length > 2 ? words.slice(0, 2).join(" ") : "";
     const terms = BT_MAKE_TERMS[prod.category] || [];
     const typeRe = terms.length ? new RegExp(`\\b(?:${terms.join("|")})\\b`, "i") : null;
+    const styleRe = prod.category === "rum" && prod.rum_sc_category ? SC_STYLE_KEYWORDS[prod.rum_sc_category] || null : null;
     const hits = [];
     [...DATA.cocktails, ...DATA.sharedCocktails].forEach((it) => {
       const items = (it.ingredients || []).map((i) => normName(i.item || ""));
       const byName = name && items.some((x) => x.includes(name) || (short && x.includes(short)));
-      const byType = !byName && typeRe && items.some((x) => typeRe.test(x));
-      if (byName || byType) hits.push({ id: it.id, name: it.name, rank: byName ? 0 : 1 });
+      const byStyle = !byName && styleRe && items.some((x) => styleRe.test(x));
+      const byType = !byName && !byStyle && typeRe && items.some((x) => typeRe.test(x));
+      if (byName || byStyle || byType) hits.push({ id: it.id, name: it.name, rank: byName ? 0 : byStyle ? 0.5 : 1 });
     });
     return hits.sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name)).slice(0, 4);
   }
@@ -2839,12 +3106,24 @@
   // Every add is confirmed in a sheet (name and category editable) — a native
   // confirm() gets dismissed on reflex, and a misread name is fixable here.
   let btAddResolve = null;
-  function btConfirmAdd(name, category) {
+  function syncBtAddScVisibility() {
+    if (!btAddScWrap) return;
+    btAddScWrap.hidden = !(barPrefs.smugglersCove && btAddCat.value === "rum");
+  }
+  if (btAddCat) btAddCat.addEventListener("change", syncBtAddScVisibility);
+  function btConfirmAdd(name, category, rumSc) {
     return new Promise((resolve) => {
       btAddResolve = resolve;
       btAddName.value = name;
       btAddCat.innerHTML = BAR_CATEGORIES.map((c) => `<option value="${esc(c)}">${esc(invCap(c))}</option>`).join("");
       btAddCat.value = BAR_CATEGORIES.includes(category) ? category : "other";
+      if (btAddSc) {
+        btAddSc.innerHTML = `<option value="">Not specified</option>` + SC_CATEGORIES.map((c) =>
+          `<option value="${c.id}">${c.badge} ${esc(c.full)}</option>`
+        ).join("");
+        btAddSc.value = SC_BY_ID.has(rumSc) ? rumSc : "";
+      }
+      syncBtAddScVisibility();
       btAddPanel.hidden = false;
       btAddName.focus();
     });
@@ -2859,17 +3138,23 @@
     e.preventDefault();
     const name = btAddName.value.replace(/\s+/g, " ").trim();
     if (!name) { btAddName.focus(); return; }
-    closeBtAdd({ name, category: btAddCat.value });
+    const rumSc = barPrefs.smugglersCove && btAddCat.value === "rum" && btAddSc ? (btAddSc.value || null) : null;
+    closeBtAdd({ name, category: btAddCat.value, rumSc });
   });
   $("#bt-add-cancel").addEventListener("click", () => closeBtAdd(null));
   btAddPanel.addEventListener("click", (e) => { if (e.target === btAddPanel) closeBtAdd(null); });
-  async function btAddToBar(name, category, productId) {
-    const choice = await btConfirmAdd(name, category);
+  async function btAddToBar(name, category, productId, rumSc) {
+    const choice = await btConfirmAdd(name, category, rumSc);
     if (!choice) return false;
     // Renamed to a different bottle? Then it isn't this catalog entry any more
     // (the add's own auto-link will find the right one, if it's in the catalog).
     const keepLink = productId && sameBottle(normName(choice.name), normName(name));
-    const added = await addInventoryItem({ section: "bar", category: choice.category, name: choice.name, status: "in", product_id: keepLink ? productId : null });
+    const saveSc = choice.rumSc && (!keepLink || choice.rumSc !== rumSc) ? choice.rumSc : null;
+    const added = await addInventoryItem({
+      section: "bar", category: choice.category, name: choice.name, status: "in",
+      product_id: keepLink ? productId : null,
+      rum_sc_category: saveSc
+    });
     if (!added) return false;
     toast(`Added ${choice.name} to your bar`);
     return { name: choice.name, linked: !!keepLink };
@@ -2900,7 +3185,7 @@
     }
     if (what === "add" && btScreen.prod) {
       act.disabled = true;
-      const added = await btAddToBar(btScreen.prod.canonical_name, btScreen.prod.category, btScreen.prod.id);
+      const added = await btAddToBar(btScreen.prod.canonical_name, btScreen.prod.category, btScreen.prod.id, btScreen.prod.rum_sc_category || null);
       if (added) {
         act.outerHTML = `<span class="bt-owned">✓ ${added.linked ? "In your bar" : `Added “${esc(added.name)}”`}</span>`;
         loadOwnedScores();
@@ -2965,7 +3250,22 @@
       return;
     }
     const f = e.target.closest("[data-bt-filter]");
-    if (f) { bottles.filter = f.dataset.btFilter; renderBottlesView(); return; }
+    if (f) { bottles.filter = f.dataset.btFilter; if (bottles.filter !== "rum") bottles.scFilter = "all"; renderBottlesView(); return; }
+    const scf = e.target.closest("[data-bt-sc-filter]");
+    if (scf) { bottles.scFilter = scf.dataset.btScFilter; renderBottlesView(); return; }
+    const cov = e.target.closest("[data-bt-cov]");
+    if (cov) {
+      const id = cov.dataset.btCov;
+      if (cov.dataset.have === "1") {
+        bottles.scFilter = bottles.scFilter === id ? "all" : id;
+      } else {
+        bottles.scFilter = id;
+        bottles.list = "best";
+        saveLocal("bottleList", "best");
+      }
+      renderBottlesView();
+      return;
+    }
     const tab = e.target.closest("[data-bt-list]");
     if (tab) { bottles.list = tab.dataset.btList; saveLocal("bottleList", bottles.list); renderBottlesView(); return; }
     const find = e.target.closest("[data-bt-find]");
@@ -2990,8 +3290,13 @@
   function currentItems() {
     const items = activePool();
     const q = searchTerm.trim().toLowerCase();
+    const useCodex = section === "cocktails" && barPrefs.cocktailCodex && activeCodex;
     const matched = items.filter((it) => {
       if (!sharedOnly && favoritesOnly && !it.isFavorite) return false;
+      if (useCodex) {
+        if (activeCodex === "__none__") { if (it.codexFamily) return false; }
+        else if (it.codexFamily !== activeCodex) return false;
+      }
       if (activeTags.size && ![...activeTags].every((t) => it.tags.includes(t))) return false;
       if (!q) return true;
       return (it.searchHay || "").includes(q);
@@ -2999,8 +3304,9 @@
     // The pool already arrives A–Z from the query, so "name" needs no work.
     // For date sorts, anything missing a created_at (very old rows) sorts last
     // rather than jumping to the top as an epoch-0 date.
-    if (sortMode === "name") return matched;
-    const dir = sortMode === "newest" ? -1 : 1;
+    const effectiveSort = sortMode === "codex" && !(section === "cocktails" && barPrefs.cocktailCodex) ? "name" : sortMode;
+    if (effectiveSort === "name" || effectiveSort === "codex") return matched;
+    const dir = effectiveSort === "newest" ? -1 : 1;
     return matched.slice().sort((a, b) => {
       const ta = a.createdAt ? Date.parse(a.createdAt) : NaN;
       const tb = b.createdAt ? Date.parse(b.createdAt) : NaN;
@@ -3013,6 +3319,111 @@
   }
 
   // ---------- Rendering ----------
+  let codexClassifyBusy = false;
+  function renderCodexBar() {
+    if (!codexBarEl) return;
+    if (section !== "cocktails" || !barPrefs.cocktailCodex) {
+      codexBarEl.hidden = true;
+      return;
+    }
+    const base = activePool().filter((it) =>
+      (!(!sharedOnly && favoritesOnly) || it.isFavorite) &&
+      [...activeTags].every((t) => it.tags.includes(t))
+    );
+    const counts = {};
+    let noneCount = 0;
+    base.forEach((it) => {
+      if (it.codexFamily && CODEX_BY_ID.has(it.codexFamily)) counts[it.codexFamily] = (counts[it.codexFamily] || 0) + 1;
+      else noneCount++;
+    });
+    if (activeCodex && activeCodex !== "__none__" && !counts[activeCodex]) activeCodex = null;
+    if (activeCodex === "__none__" && !noneCount) activeCodex = null;
+
+    const myUnclassified = session ? classifiableCocktails().length : 0;
+    const chip = (id, label, count, title) =>
+      `<button type="button" class="codex-chip${activeCodex === id ? " is-on" : ""}" data-codex-filter="${id}" aria-pressed="${activeCodex === id}"${title ? ` title="${esc(title)}"` : ""}>${esc(label)}${count != null ? ` <span class="codex-cnt">${count}</span>` : ""}</button>`;
+    codexBarEl.hidden = false;
+    codexBarEl.innerHTML =
+      `<button type="button" class="codex-chip${!activeCodex ? " is-on" : ""}" data-codex-filter="" aria-pressed="${!activeCodex}">All <span class="codex-cnt">${base.length}</span></button>` +
+      CODEX_FAMILIES.map((f) => chip(f.id, f.label, counts[f.id] || 0, f.formula)).join("") +
+      (noneCount ? chip("__none__", "Unclassified", noneCount, "Cocktails without a Codex family yet") : "") +
+      (myUnclassified ? `<button type="button" class="codex-classify-btn" id="codex-classify-all" ${codexClassifyBusy ? "disabled" : ""}>${codexClassifyBusy ? "Classifying…" : `✨ Classify ${myUnclassified}`}</button>` : "");
+  }
+
+  // Your own cocktails with no family that the classifier hasn't already been
+  // asked about. A drink it couldn't place (a syrup, an infusion) is remembered
+  // on this device, so ✨ Classify doesn't pay to ask about it again; the recipe
+  // form still sets its family by hand.
+  function codexUnplaceable() {
+    const ids = loadLocal("codexUnplaceable", []);
+    return new Set(Array.isArray(ids) ? ids : []);
+  }
+  function classifiableCocktails() {
+    const skip = codexUnplaceable();
+    return DATA.cocktails.filter((it) => !it.codexFamily && !skip.has(it.id));
+  }
+
+  async function classifyUnclassifiedCocktails() {
+    if (!session || codexClassifyBusy) return;
+    const todo = classifiableCocktails().slice(0, 100);
+    if (!todo.length) { toast("All your cocktails are already classified."); return; }
+    codexClassifyBusy = true;
+    renderCodexBar();
+    try {
+      const payload = {
+        mode: "classify-codex",
+        recipes: todo.map((it) => ({
+          id: it.id,
+          name: it.name,
+          ingredients: (it.ingredients || []).map((i) => i.item),
+          method: (it.method || []).map((s) => s.text)
+        }))
+      };
+      const { data, error } = await supabaseClient.functions.invoke("generate-recipe", { body: payload })
+        .catch((err) => ({ error: err }));
+      if (error || data?.error) { toast(aiErrorText(data, error), true); return; }
+      const list = Array.isArray(data?.classifications) ? data.classifications : [];
+      const asked = new Set(todo.map((it) => it.id));
+      // One write per family (six at most), not one per cocktail: each write
+      // also makes the offline copy of the whole book re-download (sw.js).
+      const byFamily = new Map();
+      const unplaceable = [];
+      list.forEach((c) => {
+        if (!c || !asked.has(c.id)) return;
+        if (CODEX_BY_ID.has(c.codex_family)) {
+          if (!byFamily.has(c.codex_family)) byFamily.set(c.codex_family, []);
+          byFamily.get(c.codex_family).push(c.id);
+        } else unplaceable.push(c.id);
+      });
+      let saved = 0, failed = false;
+      for (const [fam, ids] of byFamily) {
+        // .select() returns the rows actually changed, so the count is honest.
+        const { data: rows, error: upErr } = await supabaseClient.from("recipes")
+          .update({ codex_family: fam }).in("id", ids).select("id");
+        if (upErr) { failed = true; continue; }
+        const info = CODEX_BY_ID.get(fam);
+        (rows || []).forEach(({ id: rid }) => {
+          if (!byId[rid]) return;
+          byId[rid].codexFamily = fam;
+          if (!(byId[rid].searchHay || "").includes(info.label.toLowerCase())) {
+            byId[rid].searchHay = `${byId[rid].searchHay || ""} ${info.label.toLowerCase()}`;
+          }
+          saved++;
+        });
+      }
+      if (unplaceable.length) saveLocal("codexUnplaceable", [...new Set([...codexUnplaceable(), ...unplaceable])]);
+      const notes = [];
+      if (saved) notes.push(`Classified ${saved} cocktail${saved === 1 ? "" : "s"} into Codex families.`);
+      if (unplaceable.length) notes.push(`${unplaceable.length} didn’t fit a family — set one in the recipe if you like.`);
+      if (failed) notes.push("Some couldn’t be saved — try again.");
+      toast(notes.length ? notes.join(" ") : "Couldn’t classify those right now.", failed && !saved);
+      refreshViews();
+    } finally {
+      codexClassifyBusy = false;
+      renderCodexBar();
+    }
+  }
+
   function renderTagFilters() {
     // Count tags only over items that ALREADY match the current selection, so a
     // tag that would yield zero results if added (an "impossible" combo like two
@@ -3036,13 +3447,19 @@
       : sharedOnly
         ? `<button class="tag-chip is-on" data-scope-off="shared">\uD83D\uDC65 Shared \u2715</button>`
         : "";
+    const codexInfo = section === "cocktails" && barPrefs.cocktailCodex && activeCodex
+      ? (activeCodex === "__none__" ? { label: "Unclassified" } : CODEX_BY_ID.get(activeCodex))
+      : null;
+    const codexChip = codexInfo
+      ? `<button class="tag-chip is-on" data-codex-off="1">Codex: ${esc(codexInfo.label)} \u2715</button>`
+      : "";
     // A dot on the 🏷 button, so a narrowed list is obvious even if the chip row
     // has scrolled out of sight.
-    toggleFiltersBtn.classList.toggle("has-filters", !!(activeTags.size || scopeChip));
-    if (!activeTags.size && !scopeChip) { activeFiltersEl.hidden = true; return; }
+    toggleFiltersBtn.classList.toggle("has-filters", !!(activeTags.size || scopeChip || codexChip));
+    if (!activeTags.size && !scopeChip && !codexChip) { activeFiltersEl.hidden = true; return; }
     activeFiltersEl.hidden = false;
     activeFiltersEl.innerHTML =
-      "Showing: " + scopeChip +
+      "Showing: " + scopeChip + codexChip +
       [...activeTags].map((t) => `<button class="tag-chip is-on" data-tag="${esc(t)}">${esc(t)} \u2715</button>`).join("") +
       ` <button class="ghost-btn small" id="clear-tags">Clear all</button>`;
   }
@@ -3135,6 +3552,8 @@
     const servings = chosenServings(it);
     const open = openItems.has(it.id);
     const mine = it.userId === session?.user?.id;
+    const codex = barPrefs.cocktailCodex && it.section === "bar" && it.codexFamily ? CODEX_BY_ID.get(it.codexFamily) : null;
+    const codexPill = codex ? `<span class="codex-pill" title="${esc(codex.formula)}">${esc(codex.label)}</span>` : "";
     return `
     <li class="item${open ? " is-open" : ""}" data-id="${esc(it.id)}">
       <div class="item-row">
@@ -3142,7 +3561,7 @@
           <span class="item-name">${esc(it.name)}</span>
           ${it.subtitle ? `<span class="item-sub">${esc(it.subtitle)}</span>` : ""}
           ${!mine ? `<span class="item-owner">Shared by ${esc(profileNames[it.userId] || "someone")}</span>` : ""}
-          <span class="item-tags">${it.tags.map((t) => `<span class="mini-tag">${esc(t)}</span>`).join("")}</span>
+          <span class="item-tags">${codexPill}${it.tags.map((t) => `<span class="mini-tag">${esc(t)}</span>`).join("")}</span>
         </button>
         ${mine ? `<button class="star-btn${it.isFavorite ? " is-on" : ""}" aria-label="${it.isFavorite ? "Remove from favorites" : "Add to favorites"}" aria-pressed="${it.isFavorite}">${it.isFavorite ? "\u2605" : "\u2606"}</button>` : ""}
         ${it.section === "kitchen" ? listBtnHtml(it.name, picked) : ""}
@@ -3225,7 +3644,7 @@
     syncPickHint(items.length);
     if (items.length === 0) {
       const noun = section === "recipes" ? "recipes" : "cocktails";
-      const hasFilter = !!(searchTerm.trim() || activeTags.size);
+      const hasFilter = !!(searchTerm.trim() || activeTags.size || (section === "cocktails" && barPrefs.cocktailCodex && activeCodex));
       emptyEl.textContent = sharedOnly && !hasFilter
         ? "Nothing's been shared with you yet \u2014 when someone shares a recipe with you, it'll show up here."
         : favoritesOnly && !hasFilter
@@ -3235,7 +3654,28 @@
             : `No ${noun} yet \u2014 tap \u201c+ Add recipe\u201d or \u201c\u2728 Add with AI\u201d to get started.`;
     }
 
-    listEl.innerHTML = items.map(itemHtml).join("");
+    if (section === "cocktails" && barPrefs.cocktailCodex && sortMode === "codex" && items.length) {
+      const buckets = new Map(CODEX_FAMILIES.map((f) => [f.id, []]));
+      const rest = [];
+      items.forEach((it) => {
+        if (it.codexFamily && buckets.has(it.codexFamily)) buckets.get(it.codexFamily).push(it);
+        else rest.push(it);
+      });
+      const parts = [];
+      CODEX_FAMILIES.forEach((f) => {
+        const rows = buckets.get(f.id);
+        if (!rows.length) return;
+        parts.push(`<li class="codex-group-head"><strong>${esc(f.label)}</strong> <span>${esc(f.formula)}</span> <em>${rows.length}</em></li>`);
+        parts.push(rows.map(itemHtml).join(""));
+      });
+      if (rest.length) {
+        parts.push(`<li class="codex-group-head"><strong>Unclassified</strong> <span>No Codex family yet</span> <em>${rest.length}</em></li>`);
+        parts.push(rest.map(itemHtml).join(""));
+      }
+      listEl.innerHTML = parts.join("");
+    } else {
+      listEl.innerHTML = items.map(itemHtml).join("");
+    }
     renderStagedCount();
   }
 
@@ -3263,8 +3703,11 @@
           `<button class="unit-toggle-btn${unitSystem === v ? " is-on" : ""}" data-unit="${v}" aria-pressed="${unitSystem === v}">${label}</button>`
         ).join("")}
       </div>`;
-    const sourceLine = it.source || ownerNote
-      ? `<p class="detail-meta">${it.source ? `Source: ${sourceDisplayHtml(it.source)}` : ""}${ownerNote}</p>`
+    const codexInfo = barPrefs.cocktailCodex && it.section === "bar" && it.codexFamily ? CODEX_BY_ID.get(it.codexFamily) : null;
+    const codexMeta = codexInfo ? `Codex: ${esc(codexInfo.label)} (${esc(codexInfo.formula)})` : "";
+    const metaBits = [it.source ? `Source: ${sourceDisplayHtml(it.source)}` : "", codexMeta].filter(Boolean).join(" \u00B7 ");
+    const sourceLine = metaBits || ownerNote
+      ? `<p class="detail-meta">${metaBits}${ownerNote}</p>`
       : "";
     // Three tiers, so the everyday jobs don't look like the occasional ones:
     // cook it (primary), shop for it / plan it (the pair), and a quiet line for
@@ -4862,6 +5305,19 @@
     const isBar = recipeForm.querySelector('input[name="rf-section"]:checked').value === "bar";
     rfTagsKitchen.hidden = isBar;
     rfTagsBar.hidden = !isBar;
+    if (rfCodexGroup) rfCodexGroup.hidden = !(isBar && barPrefs.cocktailCodex);
+  }
+
+  function setCodexRadio(val) {
+    rfCodexValue = CODEX_BY_ID.has(val) ? val : null;
+    if (!rfCodexGroup) return;
+    const target = rfCodexValue || "";
+    rfCodexGroup.querySelectorAll('input[name="rf-codex"]').forEach((r) => { r.checked = r.value === target; });
+  }
+  if (rfCodexGroup) {
+    rfCodexGroup.addEventListener("change", (e) => {
+      if (e.target.name === "rf-codex") rfCodexValue = CODEX_BY_ID.has(e.target.value) ? e.target.value : null;
+    });
   }
 
   // Check the tag-picker boxes matching the given tags (case-insensitive);
@@ -4895,6 +5351,7 @@
       rfServings.value = item.baseServings;
       rfServingsLabel.value = item.servingsLabel || "";
       setCheckedTags(item.tags);
+      setCodexRadio(item.section === "bar" ? item.codexFamily : null);
       rfNotes.value = item.notes || "";
       const radio = recipeForm.querySelector(`input[name="rf-section"][value="${item.section}"]`);
       if (radio) radio.checked = true;
@@ -4905,6 +5362,7 @@
       recipeFormTitle.textContent = "Add recipe";
       recipeForm.reset();
       rfId.value = "";
+      setCodexRadio(null);
       const radio = recipeForm.querySelector(
         `input[name="rf-section"][value="${section === "recipes" ? "kitchen" : "bar"}"]`
       );
@@ -5112,8 +5570,9 @@
     const tags = Array.isArray(recipe.tags) ? recipe.tags
       : typeof recipe.tags === "string" ? recipe.tags.split(",") : [];
     setCheckedTags(tags);
-    rfNotes.value = recipe.notes || "";
     const targetSection = recipe.section === "bar" ? "bar" : "kitchen";
+    setCodexRadio(targetSection === "bar" ? recipe.codex_family : null);
+    rfNotes.value = recipe.notes || "";
     const radio = recipeForm.querySelector(`input[name="rf-section"][value="${targetSection}"]`);
     if (radio) radio.checked = true;
     updateTagGroupsVisibility();
@@ -5277,13 +5736,15 @@
       return;
     }
 
+    const secVal = recipeForm.querySelector('input[name="rf-section"]:checked').value;
     const row = {
       user_id: session.user.id,
-      section: recipeForm.querySelector('input[name="rf-section"]:checked').value,
+      section: secVal,
       name,
       subtitle: rfSubtitle.value.trim() || null,
       source: rfSource.value.trim() || null,
       tags: checkedTags(),
+      codex_family: secVal === "bar" && CODEX_BY_ID.has(rfCodexValue) ? rfCodexValue : null,
       base_servings: Number(rfServings.value),
       servings_label: rfServingsLabel.value.trim() || "servings",
       ingredients,
@@ -5297,14 +5758,14 @@
     recipeFormSubmitBtn.disabled = true;
     let error, insertedId = null;
     try {
-      if (id) {
-        ({ error } = await supabaseClient.from("recipes").update(row).eq("id", id));
-      } else {
-        // .select() so we know which row to open once the list reloads.
-        const res = await supabaseClient.from("recipes").insert(row).select("id").single();
-        error = res.error;
-        insertedId = res.data ? res.data.id : null;
-      }
+      // .select() on insert so we know which row to open once the list reloads.
+      const write = (r) => id
+        ? supabaseClient.from("recipes").update(r).eq("id", id)
+        : supabaseClient.from("recipes").insert(r).select("id").single();
+      let res = await write(row);
+      if (missingCodexColumn(res.error)) res = await write(withoutCodex(row));
+      error = res.error;
+      if (!id) insertedId = res.data ? res.data.id : null;
     } finally {
       recipeSaving = false;
       recipeFormSubmitBtn.disabled = false;
@@ -5408,6 +5869,17 @@
     toast("Removed from your shared recipes.");
   }
 
+  // Until supabase/sql/bar-codex-sc.sql has run, the recipes table has no
+  // codex_family column and a write that names it is refused. Saving a recipe
+  // mustn't depend on that migration, so these let a save retry without it.
+  function missingCodexColumn(error) {
+    return !!error && /codex_family/.test(`${error.message || ""} ${error.details || ""} ${error.hint || ""}`);
+  }
+  function withoutCodex(row) {
+    const { codex_family: _drop, ...rest } = row;
+    return rest;
+  }
+
   // The portable, re-importable shape of one recipe: the `recipes` columns
   // minus the environment-specific `id`/`user_id`. Single source of truth shared
   // by copyToMyBook (clone within the app), the JSON export, and the backup
@@ -5419,6 +5891,7 @@
       subtitle: it.subtitle,
       source: it.source,
       tags: it.tags,
+      codex_family: it.section === "bar" && CODEX_BY_ID.has(it.codexFamily) ? it.codexFamily : null,
       base_servings: it.baseServings,
       servings_label: it.servingsLabel,
       ingredients: it.ingredients,
@@ -5452,7 +5925,8 @@
 
     // A copy is a fresh, unfavorited recipe owned by me.
     const row = { ...toBackupRow(item), user_id: session.user.id, is_favorite: false };
-    const { error } = await supabaseClient.from("recipes").insert(row);
+    let { error } = await supabaseClient.from("recipes").insert(row);
+    if (missingCodexColumn(error)) ({ error } = await supabaseClient.from("recipes").insert(withoutCodex(row)));
     if (error) { toastError("That didn\u2019t work", error); return; }
     toast("Copied to your book");
     await loadData();
@@ -6621,6 +7095,7 @@
     });
     document.body.classList.toggle("section-cocktails", section === "cocktails");
     activeTags.clear();
+    activeCodex = null;
     searchTerm = "";
     searchEl.value = "";
     favoritesOnly = false;
@@ -6733,6 +7208,7 @@
       document.body.classList.toggle("section-cocktails", section === "cocktails");
       if (section === "cocktails") linkBarBottles();
       activeTags.clear();
+      activeCodex = null;
       if ((viewMode === "bottles" && section !== "cocktails") || (viewMode === "mealplan" && section === "cocktails")) setViewMode("recipes");
       refreshViews();
     });
@@ -6802,12 +7278,27 @@
     toggleSharedBtn.setAttribute("aria-pressed", "false");
     syncScope();
   }
+  if (codexBarEl) {
+    codexBarEl.addEventListener("click", (e) => {
+      if (e.target.closest("#codex-classify-all")) { classifyUnclassifiedCocktails(); return; }
+      const chip = e.target.closest("[data-codex-filter]");
+      if (!chip) return;
+      const val = chip.dataset.codexFilter || null;
+      activeCodex = activeCodex === val ? null : val;
+      refreshViews();
+    });
+  }
   function handleTagClick(e) {
     // The scope chip in the active-filters row carries .tag-chip too, so it has
     // to be matched before the tag branch (which would otherwise read an
     // undefined data-tag and add it to the filter set).
     if (e.target.closest("[data-scope-off]")) {
       resetScope();
+      refreshViews();
+      return;
+    }
+    if (e.target.closest("[data-codex-off]")) {
+      activeCodex = null;
       refreshViews();
       return;
     }
@@ -6820,6 +7311,7 @@
     }
     if (e.target.id === "clear-tags") {
       activeTags.clear();
+      activeCodex = null;
       resetScope();
       refreshViews();
     }

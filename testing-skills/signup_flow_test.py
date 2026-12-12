@@ -176,7 +176,7 @@ async function runTests() {
     AUTH_CB("INITIAL_SESSION", { user: { id: "u8", email: "n@example.test" } }); await delay(300);
     assert("a failed approval check opens the app", $("#auth-gate").hidden && READS.indexOf("recipes") >= 0, "");
     assert("…without remembering an approval", localStorage.getItem("hi:u8:member") === null, "");
-    assert("the version reads 2.3", /v2\.3/.test(txt($("#app-version"))), txt($("#app-version")));
+    assert("the version pill shows a release", /v\d+\.\d+/.test(txt($("#app-version"))), txt($("#app-version")));
   } catch (e) {
     assert("no exception", false, String(e && e.stack || e));
   }

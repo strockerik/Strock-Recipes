@@ -78,6 +78,8 @@ const KITCHEN_PROTEIN_TAGS = ["chicken", "beef", "pork", "seafood", "vegetarian"
 const KITCHEN_DISH_TAGS = ["pizza", "pasta", "burger", "taco", "casserole", "soup", "salad", "sandwich", "bread", "breakfast", "dessert", "main-dish", "side-dish", "sauce"];
 const BAR_SPIRIT_TAGS = ["rum", "gin", "whiskey", "tequila", "vodka", "brandy", "amaro", "non-alcoholic"];
 const BAR_STYLE_TAGS = ["sour", "collins", "highball", "tiki", "frozen", "stirred", "classic", "low-abv"];
+const CODEX_FAMILIES = ["old-fashioned", "martini", "daiquiri", "sidecar", "highball", "flip"] as const;
+const CODEX_SET = new Set<string>(CODEX_FAMILIES);
 const ALL_TAGS = [
   ...KITCHEN_CUISINE_TAGS, ...KITCHEN_PROTEIN_TAGS, ...KITCHEN_DISH_TAGS,
   ...BAR_SPIRIT_TAGS, ...BAR_STYLE_TAGS
@@ -97,6 +99,10 @@ const RECIPE_SCHEMA = {
       items: { type: "string", enum: ALL_TAGS },
       maxItems: 3,
       description: "0-3 tags from this fixed list ONLY, whichever genuinely apply: for a kitchen recipe, at most one cuisine tag, one protein/diet tag, and one dish-type tag; for a bar recipe, at most one spirit tag and one style tag. Never invent a tag outside this list."
+    },
+    codex_family: {
+      anyOf: [{ type: "string", enum: CODEX_FAMILIES }, { type: "null" }],
+      description: "For section='bar', the Cocktail Codex root family; ALWAYS null for section='kitchen'."
     },
     base_servings: { type: "integer", description: "The number of servings/portions the ingredient amounts are written for" },
     servings_label: { type: "string", description: "Unit for servings, e.g. 'servings', 'pizzas', 'glasses', 'drinks'" },
@@ -127,8 +133,40 @@ const RECIPE_SCHEMA = {
     },
     notes: { type: ["string", "null"], description: "Tips and variations. If any ingredient beyond what the user listed (plus assumed staples) was added, the note MUST start with a line reading exactly 'Buy: ' followed by a comma-separated list of just those items — see the grocery-run rules in the system prompt. Or null if nothing to buy and no tips." }
   },
-  required: ["name", "subtitle", "source", "section", "tags", "base_servings", "servings_label", "ingredients", "method", "notes"]
+  required: ["name", "subtitle", "source", "section", "tags", "codex_family", "base_servings", "servings_label", "ingredients", "method", "notes"]
 };
+
+const CODEX_RUBRIC = `COCKTAIL CODEX FAMILY (set codex_family when section is "bar"; ALWAYS null for "kitchen"):
+- "old-fashioned": spirit + sweetener + bitters/seasoning (Old-Fashioned, Sazerac, Mint Julep, Ti' Punch, Corn 'n' Oil)
+- "martini": spirit + aromatized/fortified wine + optional bitters (Martini, Manhattan, Negroni, Boulevardier, Martinez, Vesper)
+- "daiquiri": spirit + citrus + sugar/syrup (Daiquiri, Whiskey Sour, Gimlet, Tommy's Margarita, Jungle Bird, Caipirinha)
+- "sidecar": spirit + citrus + sweet liqueur (Sidecar, Classic Margarita w/ Cointreau, Mai Tai, Last Word, Paper Plane, Cosmopolitan)
+- "highball": spirit + carbonated/sparkling mixer (Highball, G&T, Dark 'n' Stormy, Mule, Paloma, Tom Collins, Mojito, French 75, Spritz)
+- "flip": spirit + sweetener + whole egg, cream, or coconut cream emulsion (Flip, Eggnog, White Russian, Piña Colada, Painkiller, Espresso Martini)`;
+
+const CLASSIFY_CODEX_SCHEMA = {
+  type: "object",
+  properties: {
+    classifications: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          id: { type: "string" },
+          codex_family: { anyOf: [{ type: "string", enum: CODEX_FAMILIES }, { type: "null" }] }
+        },
+        required: ["id", "codex_family"]
+      }
+    }
+  },
+  required: ["classifications"]
+};
+
+const CLASSIFY_CODEX_PROMPT = `You classify home-bar cocktail recipes into the 6 root cocktail families from Death & Co's Cocktail Codex. Call classify_cocktails once with one entry for every recipe ID provided. Never omit an ID.
+
+${CODEX_RUBRIC}
+
+If a drink genuinely does not fit any of the 6 structural families (e.g. a non-cocktail garnish/syrup prep or hot toddy without any match), set codex_family to null.`;
 
 const SYSTEM_PROMPT = `You are a home-cooking recipe developer. From a short list of ingredients the user has on hand, you invent ONE complete, realistic, coherent recipe and return it by calling the save_recipe tool. Produce exactly one recipe — never ask follow-up questions, never return prose.
 
@@ -170,6 +208,7 @@ COHERENCE & SAFETY:
 OUTPUT:
 - section must match what was requested (bar → a cocktail with bar tags and oz amounts; kitchen → a dish).
 - source is "AI generated". Pick 0-3 tags from the allowed list only. Give concrete amounts and a sensible base_servings/servings_label.
+- ${CODEX_RUBRIC}
 - If the listed ingredients genuinely can't form a coherent dish, make the closest sensible recipe and explain the assumptions in 'notes' (after any required "Buy: " line) — do not invent an implausible dish.`;
 
 // "Describe a recipe" — the cook asks for a dish/drink in free text and gets one
@@ -185,7 +224,9 @@ FLAVOR — match the cuisine's real base when the request implies one, e.g. Ital
 
 ALLERGIES ARE ABSOLUTE: never include an allergen the cook lists, in any form, including garnish or substitutions. Honor any diet constraints fully; treat dislikes as strong preferences to avoid.
 
-OUTPUT: set section to "bar" for a cocktail/drink, "kitchen" for everything else. source is "AI generated". Give a head-noun-first name, concrete amounts, a sensible base_servings/servings_label, and 0-3 tags from the allowed list only. Each ingredient's item is just the thing to buy ("garlic", "shallot", "shrimp", "scallions"); prep like minced, thinly sliced, peeled and deveined, or cut into wedges belongs in the method, never in the item. For a drink, ice is never an ingredient — it goes in the method. If the request is vague, make the most classic sensible version; put any brief assumptions in 'notes' (or null).`;
+OUTPUT: set section to "bar" for a cocktail/drink, "kitchen" for everything else. source is "AI generated". Give a head-noun-first name, concrete amounts, a sensible base_servings/servings_label, and 0-3 tags from the allowed list only. Each ingredient's item is just the thing to buy ("garlic", "shallot", "shrimp", "scallions"); prep like minced, thinly sliced, peeled and deveined, or cut into wedges belongs in the method, never in the item. For a drink, ice is never an ingredient — it goes in the method. If the request is vague, make the most classic sensible version; put any brief assumptions in 'notes' (or null).
+
+${CODEX_RUBRIC}`;
 
 // Lightweight schema for the "pick an option" step — just enough to show a card.
 const CONCEPTS_SCHEMA = {
@@ -252,6 +293,14 @@ function buildConstraintLines(
 // A usable recipe from the model: a name and at least one ingredient.
 // deno-lint-ignore no-explicit-any
 const isRecipe = (r: any) => !!r && !!r.name && Array.isArray(r.ingredients) && r.ingredients.length > 0;
+// deno-lint-ignore no-explicit-any
+function normalizeCodex(r: any) {
+  if (!r || typeof r !== "object") return r;
+  r.codex_family = r.section === "bar" && typeof r.codex_family === "string" && CODEX_SET.has(r.codex_family)
+    ? r.codex_family
+    : null;
+  return r;
+}
 
 // ==== ALLERGEN NET ====
 // MIRROR: this block is byte-identical in generate-recipe and pair-drink (each
@@ -529,7 +578,53 @@ Deno.serve(async (req) => {
     if (userError || !userData?.user) return json({ error: "Please sign in first." });
 
     const body = await req.json();
-    const mode = body.mode === "concepts" ? "concepts" : body.mode === "prompt" ? "prompt" : "full";
+    const mode = body.mode === "classify-codex" ? "classify-codex"
+      : body.mode === "concepts" ? "concepts"
+      : body.mode === "prompt" ? "prompt" : "full";
+
+    // ---- Batch Cocktail Codex classifier (uses ideas cap, 100 cocktails max) ----
+    if (mode === "classify-codex") {
+      const rawList = Array.isArray(body.recipes) ? body.recipes : [];
+      const items = rawList
+        .filter((r: { id?: unknown; name?: unknown }) => typeof r?.id === "string" && r.id && typeof r?.name === "string" && r.name.trim())
+        .slice(0, 100)
+        .map((r: { id: string; name: string; ingredients?: unknown[]; method?: unknown[] }) => ({
+          id: r.id,
+          name: r.name.trim().slice(0, 120),
+          ingredients: Array.isArray(r.ingredients) ? r.ingredients.slice(0, 16).map((x) => String(x ?? "").trim().slice(0, 80)).filter(Boolean) : [],
+          method: Array.isArray(r.method) ? r.method.slice(0, 6).map((x) => String(x ?? "").trim().slice(0, 160)).filter(Boolean).join(" ") : ""
+        }));
+      if (items.length === 0) return json({ classifications: [] });
+
+      const { data: classifyUsed, error: classifyUsageError } = await supabaseClient
+        .rpc("increment_ai_usage", { usage_kind: "ideas", daily_limit: DAILY_IDEAS_LIMIT });
+      if (!classifyUsageError && classifyUsed === -1) {
+        return json({ error: `You’ve reached today’s ${DAILY_IDEAS_LIMIT} AI idea/classify limit — resets at midnight UTC.` });
+      }
+      if (classifyUsageError) { console.error("ai_usage (classify-codex) check failed:", classifyUsageError); return json({ error: LIMIT_CHECK_FAILED }); }
+
+      const allowedIds = new Set(items.map((x: { id: string }) => x.id));
+      const listText = items.map((x: { id: string; name: string; ingredients: string[]; method: string }) =>
+        `- id=${x.id} | ${x.name} | ingredients: ${x.ingredients.join(", ") || "none"}${x.method ? ` | method: ${x.method.slice(0, 180)}` : ""}`
+      ).join("\n");
+      const { input, error } = await runTool(
+        CLASSIFY_CODEX_PROMPT,
+        "classify_cocktails",
+        CLASSIFY_CODEX_SCHEMA,
+        `Classify each cocktail below:\n${listText}`,
+        { client: supabaseClient, task: "generate:classify-codex" }
+      );
+      if (error) return json({ error });
+      const rawOut = Array.isArray(input?.classifications) ? input.classifications : [];
+      const classifications = rawOut
+        .filter((c: { id?: unknown }) => typeof c?.id === "string" && allowedIds.has(c.id))
+        .map((c: { id: string; codex_family?: unknown }) => ({
+          id: c.id,
+          codex_family: typeof c.codex_family === "string" && CODEX_SET.has(c.codex_family) ? c.codex_family : null
+        }));
+      return json({ classifications });
+    }
+
     const dp = body.dietPrefs && typeof body.dietPrefs === "object" ? body.dietPrefs : {};
     const diets = Array.isArray(dp.diets) ? dp.diets : [];
     const allergies = Array.isArray(dp.allergies) ? dp.allergies : [];
@@ -583,6 +678,7 @@ Deno.serve(async (req) => {
       }
       // Model decides kitchen vs bar here (a request may be either); just normalize.
       recipe.section = recipe.section === "bar" ? "bar" : "kitchen";
+      normalizeCodex(recipe);
       return json({ recipe, ...(promptHit ? { allergen_repaired: promptHit } : {}) });
     }
 
@@ -668,6 +764,7 @@ Deno.serve(async (req) => {
     }
 
     recipe.section = section; // trust the request over the model for the section split
+    normalizeCodex(recipe);
     return json({ recipe, ...(hit ? { allergen_repaired: hit } : {}) });
   } catch (err) {
     console.error("generate-recipe error:", err);

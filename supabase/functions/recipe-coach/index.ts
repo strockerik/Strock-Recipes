@@ -81,6 +81,8 @@ const KITCHEN_PROTEIN_TAGS = ["chicken", "beef", "pork", "seafood", "vegetarian"
 const KITCHEN_DISH_TAGS = ["pizza", "pasta", "burger", "taco", "casserole", "soup", "salad", "sandwich", "bread", "breakfast", "dessert", "main-dish", "side-dish", "sauce"];
 const BAR_SPIRIT_TAGS = ["rum", "gin", "whiskey", "tequila", "vodka", "brandy", "amaro", "non-alcoholic"];
 const BAR_STYLE_TAGS = ["sour", "collins", "highball", "tiki", "frozen", "stirred", "classic", "low-abv"];
+const CODEX_FAMILIES = ["old-fashioned", "martini", "daiquiri", "sidecar", "highball", "flip"] as const;
+const CODEX_SET = new Set<string>(CODEX_FAMILIES);
 const ALL_TAGS = [
   ...KITCHEN_CUISINE_TAGS, ...KITCHEN_PROTEIN_TAGS, ...KITCHEN_DISH_TAGS,
   ...BAR_SPIRIT_TAGS, ...BAR_STYLE_TAGS
@@ -99,6 +101,10 @@ const RECIPE_PROPERTIES = {
     items: { type: "string", enum: ALL_TAGS },
     maxItems: 3,
     description: "0-3 tags from the fixed list ONLY, whichever genuinely apply; carry over the recipe's existing tags unless a change makes one wrong."
+  },
+  codex_family: {
+    anyOf: [{ type: "string", enum: CODEX_FAMILIES }, { type: "null" }],
+    description: "For section='bar', the Cocktail Codex root family (old-fashioned, martini, daiquiri, sidecar, highball, flip) — carry over existing unless changes shift its structural family; null for section='kitchen'."
   },
   base_servings: { type: "integer", description: "Number of servings the ingredient amounts are written for" },
   servings_label: { type: "string", description: "Unit for servings, e.g. 'servings', 'pizzas', 'glasses'" },
@@ -129,7 +135,7 @@ const RECIPE_PROPERTIES = {
   },
   notes: { type: ["string", "null"], description: "Additional notes/tips. When you changed the recipe, append one line starting 'AI tweaked: ' naming what changed." }
 };
-const RECIPE_REQUIRED = ["name", "subtitle", "source", "section", "tags", "base_servings", "servings_label", "ingredients", "method", "notes"];
+const RECIPE_REQUIRED = ["name", "subtitle", "source", "section", "tags", "codex_family", "base_servings", "servings_label", "ingredients", "method", "notes"];
 
 // The single tool the model is forced to call each turn.
 const COACH_SCHEMA = {
@@ -429,14 +435,20 @@ Deno.serve(async (req) => {
     }
 
     // Normalize for the client: troubleshoot mode never carries a revised recipe.
+    const revised = result.revised_recipe && typeof result.revised_recipe === "object"
+      ? {
+          ...result.revised_recipe,
+          codex_family: result.revised_recipe.section === "bar" && typeof result.revised_recipe.codex_family === "string" && CODEX_SET.has(result.revised_recipe.codex_family)
+            ? result.revised_recipe.codex_family
+            : null
+        }
+      : null;
     return json({
       result: {
         reply: result.reply,
         needs_more_info: !!result.needs_more_info,
         suggestions: Array.isArray(result.suggestions) ? result.suggestions.filter((s: unknown) => typeof s === "string" && s.trim()) : [],
-        revised_recipe: result.revised_recipe && typeof result.revised_recipe === "object"
-          ? result.revised_recipe
-          : null
+        revised_recipe: revised
       }
     });
   } catch (err) {

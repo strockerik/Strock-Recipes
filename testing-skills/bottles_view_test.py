@@ -280,7 +280,7 @@ async function runTests() {
     assert("the category chips filter Your bottles too", $$("#bt-mine .bt-row-name").map(txt).join("|") === "Plantation 3 Stars|Tiki Lovers White Rum" && txt($("#bt-total")) === "2 bottles · 0 scored", $$("#bt-mine .bt-row-name").map(txt).join("|") + " / " + txt($("#bt-total")));
     click($('[data-bt-filter="amaro"]'));
     await delay(60);
-    assert("…saying so when none match", /None of your bottles in this category/.test(txt($("#bt-mine"))), txt($("#bt-mine")));
+    assert("…saying so when none match", /None of your bottles match this filter/.test(txt($("#bt-mine"))), txt($("#bt-mine")));
     click($('[data-bt-filter="all"]'));
     await delay(60);
     INVOKES = [];
