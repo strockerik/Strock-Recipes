@@ -6,7 +6,7 @@
   // release ships (minor for features and fixes, e.g. 1.1; major for a big
   // change). It is a label for people, separate from the service worker's
   // cache VERSION in sw.js, which only needs bumping to retire old caches.
-  const APP_VERSION = "2.5.0";
+  const APP_VERSION = "2.5.1";
 
   // ---------- State ----------
   let section = "recipes"; // "recipes" | "cocktails"
@@ -3904,7 +3904,7 @@
   // One self-contained .html file in the "Features Guide" design language (the
   // same Claude Design system the in-app guide mirrors), handed to the native
   // share sheet so the user can text or email it. No backend, no library.
-  const GUIDE_FONTS = "https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap";
+  const GUIDE_FONTS = "https://fonts.googleapis.com/css2?family=Lora:wght@400;600;700&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap";
   const APP_URL = "https://strockerik.github.io/Strock-Recipes/";
 
   function recipeFilename(it) {
@@ -3950,13 +3950,13 @@
             letter-spacing:.14em; text-transform:uppercase; color:var(--accent);
             margin:0 0 10px; display:flex; align-items:center; gap:10px; }
   .kicker::before { content:""; width:22px; height:2px; background:var(--accent); display:inline-block; }
-  h1 { font-family:"Fraunces",Georgia,serif; font-weight:700; font-size:34px; line-height:1.05;
+  h1 { font-family:"Lora",Georgia,serif; font-weight:700; font-size:34px; line-height:1.05;
        letter-spacing:-.015em; margin:0 0 12px; text-wrap:balance; }
   .lede { font-size:17px; line-height:1.55; color:var(--lede); margin:0 0 8px; }
   .sub { font-family:"IBM Plex Mono",ui-monospace,monospace; font-size:12px; color:var(--faint); margin:0; }
   .hero { border-bottom:1px solid var(--line); padding-bottom:24px; margin-bottom:28px; }
-  h2 { font-family:"Fraunces",Georgia,serif; font-weight:600; font-size:22px; margin:30px 0 12px; }
-  h3.grp { font-family:"Fraunces",Georgia,serif; font-weight:600; font-size:16px; margin:18px 0 8px; color:var(--lede); }
+  h2 { font-family:"Lora",Georgia,serif; font-weight:600; font-size:22px; margin:30px 0 12px; }
+  h3.grp { font-family:"Lora",Georgia,serif; font-weight:600; font-size:16px; margin:18px 0 8px; color:var(--lede); }
   .pts { list-style:none; margin:0; padding:0; }
   .pts li { position:relative; padding-left:20px; font-size:15px; line-height:1.5; margin-bottom:8px; color:var(--lede); }
   .pts li::before { content:""; position:absolute; left:0; top:8px; width:7px; height:7px; border-radius:50%; background:var(--accent); }
@@ -4928,7 +4928,7 @@
   .kicker { font-size:11px; font-weight:500; letter-spacing:.14em; text-transform:uppercase; color:var(--accent);
             margin:0 0 10px; display:flex; align-items:center; gap:10px; }
   .kicker::before { content:""; width:22px; height:2px; background:var(--accent); display:inline-block; }
-  h1 { font-family:"Fraunces",Georgia,serif; font-weight:700; font-size:34px; line-height:1.05;
+  h1 { font-family:"Lora",Georgia,serif; font-weight:700; font-size:34px; line-height:1.05;
        letter-spacing:-.015em; margin:0 0 12px; text-wrap:balance; }
   .lede { font-size:17px; line-height:1.55; color:var(--lede); margin:0 0 8px; }
   .sub { font-size:12px; color:var(--faint); margin:0; }
@@ -4937,7 +4937,7 @@
   .jump a { display:inline-block; font-size:12px; color:var(--ink); text-decoration:none; background:#fff;
             border:1px solid var(--line); border-radius:999px; padding:9px 14px; }
   section { scroll-margin-top:12px; }
-  h2 { font-family:"Fraunces",Georgia,serif; font-weight:600; font-size:23px; margin:30px 0 12px;
+  h2 { font-family:"Lora",Georgia,serif; font-weight:600; font-size:23px; margin:30px 0 12px;
        display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; }
   h2 .count { font-size:12px; font-weight:500; color:var(--faint); }
   .hint { font-size:14px; line-height:1.5; color:var(--faint); margin:-4px 0 16px; }
@@ -4972,11 +4972,11 @@
   .card { --c:var(--accent); background:#fff; border:1px solid var(--line); border-radius:14px;
           padding:18px clamp(14px,4vw,22px) 10px; margin:0 0 16px; scroll-margin-top:12px; }
   .card .when { font-size:11px; font-weight:500; letter-spacing:.12em; text-transform:uppercase; color:var(--c); margin:0 0 8px; }
-  .card h3 { font-family:"Fraunces",Georgia,serif; font-weight:600; font-size:21px; line-height:1.2; margin:0 0 6px; overflow-wrap:anywhere; }
+  .card h3 { font-family:"Lora",Georgia,serif; font-weight:600; font-size:21px; line-height:1.2; margin:0 0 6px; overflow-wrap:anywhere; }
   .card .lede { font-size:15px; margin:0 0 6px; }
   .card .meta { font-size:12px; color:var(--faint); margin:0 0 14px; overflow-wrap:anywhere; }
   .card .meta a { color:var(--c); text-decoration:none; }
-  h4.grp { font-family:"Fraunces",Georgia,serif; font-weight:600; font-size:15px; margin:14px 0 8px; color:var(--lede); }
+  h4.grp { font-family:"Lora",Georgia,serif; font-weight:600; font-size:15px; margin:14px 0 8px; color:var(--lede); }
   .for { font-size:12px; color:var(--lede); margin:14px 0 8px; }
   .pts { list-style:none; margin:0 0 8px; padding:0; }
   .pts li { position:relative; padding-left:20px; font-size:15px; line-height:1.5; margin-bottom:7px; color:var(--lede); overflow-wrap:anywhere; }

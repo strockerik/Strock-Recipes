@@ -441,7 +441,7 @@ Smoke tests worth having (each its own `test_*.html` or one with sub-cases):
   gets a **`File`** whose name ends `.html`, `type === "text/html"`; read it with
   `await file.text()` and assert it starts with `<!DOCTYPE html>`, contains the
   `esc`'d name + **every** ingredient item and method step + the footer/app link, and
-  has **no** `undefined`/`[object Object]`, < ~9 KB. **Design match:** the Fraunces/
+  has **no** `undefined`/`[object Object]`, < ~9 KB. **Design match:** the Lora/
   Public Sans/IBM Plex Mono fonts `<link>` and the `kicker`/`pts`/`steps`/`closer`
   classes; accent `#3E6B3A` for a Kitchen recipe, `#B5402A` for a **Bar** recipe.
   Also: a method-less cocktail omits `<h2>Method</h2>`; switching the unit toggle to

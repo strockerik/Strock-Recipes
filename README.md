@@ -297,7 +297,7 @@ an optional `group` label; **method steps are stored as `{text, group}` objects*
 
 For sending a recipe to someone **outside the app** (no account needed), open any
 recipe and tap **📤 Send**. The app builds a single **self-contained `.html` file**
-— styled to match the in-app Feature guide (Fraunces headings, the mono kicker,
+— styled to match the in-app Feature guide (Lora headings, the mono kicker,
 dot-bullet ingredients, numbered steps; green for Kitchen, red for Bar) — and hands
 it to your device's **share sheet**, so you pick **Messages** or **Mail** and address
 it yourself. The recipient just taps the attachment and it opens in any browser.
@@ -2327,6 +2327,11 @@ create index if not exists recipes_user_name on public.recipes (user_id, name);
   ingredients or method (`syncAddFab`).
 - **Header icons are drawn line icons**, not emoji, so they look the same on
   every phone.
+- **Headings are set in Lora** (v2.5.1), not Fraunces. Fraunces' capital J
+  dips below the line and its f leans right, which made any title with those
+  letters look misaligned; none of its variable-font settings remove that.
+  When picking a heading font, check that J sits on the baseline and f stands
+  straight.
 
 These came out of the UX review of 2026-10-20 and are load-bearing in more than
 one place. `testing-skills/ux_review_smoke_test.py` guards all of them.

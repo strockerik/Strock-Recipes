@@ -18,7 +18,7 @@
  * Kill switch: if this ever misbehaves, replace this file with one whose
  * activate handler calls self.registration.unregister() and deploy.
  */
-const VERSION = "v4"; // bump to retire every old shell cache on the next visit (v4: v2.4 opt-in Bar frameworks)
+const VERSION = "v5"; // bump to retire every old shell cache on the next visit (v5: Lora replaces Fraunces)
 const SHELL_CACHE = `shell-${VERSION}`;
 const DATA_CACHE = "data-v1";
 const META_KEY = "/__sw-meta/user"; // which user the DATA cache belongs to
