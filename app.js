@@ -6,7 +6,7 @@
   // release ships (minor for features and fixes, e.g. 1.1; major for a big
   // change). It is a label for people, separate from the service worker's
   // cache VERSION in sw.js, which only needs bumping to retire old caches.
-  const APP_VERSION = "2.5.1";
+  const APP_VERSION = "2.5.2";
 
   // ---------- State ----------
   let section = "recipes"; // "recipes" | "cocktails"
@@ -95,7 +95,7 @@
   const SC_STYLE_KEYWORDS = {
     "1": /\b(?:pot still|jamaican|smith\s*&?\s*cross|high[- ]ester)\b/i,
     "2": /\b(?:white rum|silver rum|light rum|lightly aged|blended lightly)\b/i,
-    "3": /\b(?:aged rum|gold rum|amber rum|barbados|appleton|demerara|el dorado)\b/i,
+    "3": /\b(?:(?<!lightly )aged rum|gold rum|amber rum|barbados|appleton|demerara|el dorado)\b/i,
     "4": /\b(?:spanish|column|añejo|anejo|bacardi|flor de caña|puert[oa] rican)\b/i,
     "5": /\b(?:black rum|dark rum|gosling|coruba|black blended)\b/i,
     "6": /\b(?:151|overproof|o\.f\.t\.d|lemon hart)\b/i,
@@ -2471,6 +2471,35 @@
     "pineapple coconut banana flavored flavoured pot still column blended blend year old premium reserve reserva " +
     "traditional style good quality your favorite favourite any cane juice unaged lightly heavy funky high ester esters " +
     "and or of with the for oz ml cl dash dashes splash tsp tbsp float top optional preferably such as like e g eg").split(" "));
+  // The category a recipe states outright wins over any guess: a circled number
+  // ("③"), "SC 3" / "category 3", or the book's own name ("blended lightly aged
+  // rum"). Longest names first, so "black blended overproof" isn't read as
+  // "black blended" and "blended lightly aged" isn't read as "blended aged".
+  const SC_CIRCLED = "①②③④⑤⑥⑦⑧";
+  const SC_NAMED = [
+    [/\bblack blended overproof\b/, "6"],
+    [/\bblack blended\b/, "5"],
+    [/\bblack pot(?: still)?\b/, "black_pot"],
+    [/\bblended lightly aged\b/, "2"],
+    [/\bblended aged\b/, "3"],
+    [/\bpot(?: still)? lightly aged\b/, "1"],
+    [/\bpot(?: still)? unaged\b/, "pot_unaged"],
+    [/\bpot(?: still)? aged\b/, "pot_aged"],
+    [/\bcolumn(?: still)? lightly aged\b/, "column_lightly_aged"],
+    [/\bcolumn(?: still)? aged\b/, "4"]
+  ];
+  function rumStyleStated(raw) {
+    const text = String(raw || "");
+    const n = normName(text);
+    if (!RUM_WORDS.test(n)) return null;
+    const why = "the category the recipe names";
+    const circ = text.match(/[①-⑧]/);
+    if (circ) return { id: String(SC_CIRCLED.indexOf(circ[0]) + 1), why };
+    const num = n.match(/\b(?:sc|smugglers cove|category)\s*([1-8])\b/);
+    if (num) return { id: num[1], why };
+    for (const [re, id] of SC_NAMED) if (re.test(n)) return { id, why };
+    return null;
+  }
   const rumScLookups = new Map();   // normalized line -> { id, why } | null, from the catalog
   const rumScPending = new Set();
   function rumStyleFromWords(n) {
@@ -2487,14 +2516,18 @@
     }
     if (has(/\b(black|dark|blackstrap)\b/)) return S("5");
     if (has(/\bdemerara\b/)) return S("3");
-    if (has(/\bjamaic/)) return S(has(aged) ? "3" : "1");
-    if (has(/\b(spanish|cuban|puerto ric(o|an))\b/)) return S(has(aged) ? "4" : "column_lightly_aged");
-    if (has(/\b(white|light|silver|blanco|plata|platino)\b/)) return S("2");
+    const lightly = /\blightly\b/;
+    if (has(/\bjamaic/)) return S(has(aged) && !has(lightly) ? "3" : "1");
+    if (has(/\b(spanish|cuban|puerto ric(o|an))\b/)) return S(has(aged) && !has(lightly) ? "4" : "column_lightly_aged");
+    if (has(/\b(white|light|lightly|silver|blanco|plata|platino)\b/)) return S("2");
     if (has(aged)) return S("3");
     return null;
   }
   function rumStyleFor(text) {
     if (!barPrefs.smugglersCove || !text) return null;
+    // 0. A category the recipe states ("③", "blended lightly aged rum").
+    const stated = rumStyleStated(text);
+    if (stated) return stated;
     const n = normName(text);
     // 1. A rum from your own bar named in the line.
     const own = inventory.find((i) => {
@@ -3103,9 +3136,15 @@
     const styleRe = prod.category === "rum" && prod.rum_sc_category ? SC_STYLE_KEYWORDS[prod.rum_sc_category] || null : null;
     const hits = [];
     [...DATA.cocktails, ...DATA.sharedCocktails].forEach((it) => {
-      const items = (it.ingredients || []).map((i) => normName(i.item || ""));
+      const raw = (it.ingredients || []).map((i) => i.item || "");
+      const items = raw.map((x) => normName(x));
       const byName = name && items.some((x) => x.includes(name) || (short && x.includes(short)));
-      const byStyle = !byName && styleRe && items.some((x) => styleRe.test(x));
+      // A line that names its category ("blended lightly aged rum", "③") only
+      // matches a bottle of that category; others fall back to the keywords.
+      const byStyle = !byName && styleRe && raw.some((x, k) => {
+        const stated = rumStyleStated(x);
+        return stated ? stated.id === prod.rum_sc_category : styleRe.test(items[k]);
+      });
       const byType = !byName && !byStyle && typeRe && items.some((x) => typeRe.test(x));
       if (byName || byStyle || byType) hits.push({ id: it.id, name: it.name, rank: byName ? 0 : byStyle ? 0.5 : 1 });
     });

@@ -54,7 +54,14 @@ var DB = {
       { amount: 2, unit: "oz", item: "white rum", group: null },
       { amount: 1, unit: "oz", item: "Smith & Cross", group: null },
       { amount: 1, unit: "oz", item: "Hampden Estate rum", group: null },
-      { amount: 0.5, unit: "oz", item: "lime juice", group: null } ] })
+      { amount: 0.5, unit: "oz", item: "lime juice", group: null } ] }),
+    Object.assign(cocktail("c7", "u1", "Don's Own Grog", "daiquiri"), { ingredients: [
+      { amount: 1, unit: "oz", item: "blended aged rum (\u2462) \u2014 e.g., Appleton Signature, Doorly's 5", group: null },
+      { amount: 0.5, unit: "oz", item: "blended lightly aged rum", group: null },
+      { amount: 0.5, unit: "oz", item: "black blended rum (\u2464)", group: null },
+      { amount: 0.5, unit: "oz", item: "black blended overproof rum", group: null },
+      { amount: 0.5, unit: "oz", item: "lightly aged rum", group: null },
+      { amount: 0.5, unit: "oz", item: "rum (SC 4)", group: null } ] })
   ],
   recipe_shares: [{ recipe_id: "c9", shared_with_user_id: "u1", shared_by_user_id: "u2", created_at: "2026-04-01T00:00:00Z" }],
   profiles: [{ id: "u1", display_name: "T", diet_prefs: null, grocery_prefs: null, kroger_prefs: null, bar_prefs: { cocktailCodex: true, smugglersCove: true } }],
@@ -260,6 +267,19 @@ async function runTests() {
     assert("“Hampden Estate rum” is found in the catalog", /^PA\|Pot Aged\|.*Hampden Estate 8/.test(badgeOf(/Hampden/)), badgeOf(/Hampden/));
     assert("…with one catalog lookup", CANDIDATE_CALLS === 1, CANDIDATE_CALLS);
     assert("lime juice gets no style", !lis.filter(function (x) { return /lime juice/.test(txt(x)); })[0].querySelector(".ing-sc"), "");
+    // A category the recipe states wins, and "lightly" is never read as "aged".
+    var calls0 = CANDIDATE_CALLS;
+    click(document.querySelector('.item[data-id="c7"] .item-head'));
+    await until(function () { return document.querySelectorAll('.item[data-id="c7"] .ing-sc').length >= 6; }, 3000);
+    lis = Array.prototype.slice.call(document.querySelectorAll('.item[data-id="c7"] .ing-list li'));
+    assert("“blended aged rum (③)” reads as 3, the stated category", /^3\|Blend Aged\|.*category the recipe names/.test(badgeOf(/Appleton/)), badgeOf(/Appleton/));
+    assert("“blended lightly aged rum” reads as 2, not 3", /^2\|Blend Light\|/.test(badgeOf(/blended lightly aged/)), badgeOf(/blended lightly aged/));
+    assert("“black blended rum (⑤)” reads as 5", /^5\|Black\|/.test(badgeOf(/black blended rum/)), badgeOf(/black blended rum/));
+    assert("“black blended overproof rum” reads as 6, not 5", /^6\|/.test(badgeOf(/overproof/)), badgeOf(/overproof/));
+    assert("a plain “lightly aged rum” reads as 2", /^2\|.*wording/.test(badgeOf(/^(?!.*blended).*lightly aged/)), badgeOf(/^(?!.*blended).*lightly aged/));
+    assert("“rum (SC 4)” reads as 4", /^4\|/.test(badgeOf(/SC 4/)), badgeOf(/SC 4/));
+    assert("a stated category needs no catalog lookup", CANDIDATE_CALLS === calls0, CANDIDATE_CALLS + " vs " + calls0);
+
     $("#pref-sc").checked = false; $("#pref-sc").dispatchEvent(new Event("change", { bubbles: true })); await delay(200);
     assert("turning Smuggler's Cove off hides them", !document.querySelector('.item[data-id="c6"] .ing-sc'), "");
     $("#pref-sc").checked = true; $("#pref-sc").dispatchEvent(new Event("change", { bubbles: true })); await delay(200);
